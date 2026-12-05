@@ -4,6 +4,10 @@
 
 Este documento fija qué se mide, cómo se calcula y qué se reporta, para que los resultados sean reproducibles y comparables. Los datos marcados **por verificar** se confirman al descargar los conjuntos; no se reportan como hechos antes de esa comprobación.
 
+La [investigación de modelos APR (2026-12-05)](INVESTIGACION-APR.md) reúne candidatos, fuentes y un orden propuesto de pruebas para SPEC-01; no constituye una selección del motor ni resultados experimentales.
+
+Los [resultados iniciales de validación](EVALUACION-FONETICA-INICIAL.md) registran las primeras ejecuciones, particiones, calibraciones exploratorias y límites; la prueba final permanece reservada.
+
 ## 1. Reglas comunes
 
 - **Particiones por hablante** (RT-03): entrenamiento, validación y prueba sin hablantes compartidos. Prueba se usa una sola vez, al final, con el modelo y el umbral congelados.

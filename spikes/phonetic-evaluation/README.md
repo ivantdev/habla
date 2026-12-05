@@ -1,0 +1,77 @@
+# Evaluación fonética fuera de línea — SPEC-01 / SPEC-08
+
+Prototipo experimental de C: audio → fonemas → alineación CTC → GOP → umbral en validación. No está conectado a la aplicación. Respeta el alcance de anclas en inglés de C-09; no entrena un clasificador ni consume prueba.
+
+## Entorno reproducido
+
+Desde la raíz del repositorio, con `uv` y Python 3.12:
+
+```sh
+uv --cache-dir /tmp/habla-apr-uv-cache venv --python 3.12 data/apr/.venv
+uv --cache-dir /tmp/habla-apr-uv-cache pip install --python data/apr/.venv/bin/python --torch-backend cu130 torch==2.14.1
+uv --cache-dir /tmp/habla-apr-uv-cache pip install --python data/apr/.venv/bin/python -r spikes/phonetic-evaluation/requirements.lock
+```
+
+El lock corresponde a Linux, PyTorch CUDA 13.0 y las GPU del PC de Ivan. `nvidia-smi` debe funcionar en el contexto donde se ejecute la inferencia. En esta sesión el sandbox no ve el controlador; fuera de él sí funciona. No se requiere token de Hugging Face para los artefactos usados.
+
+## Datos y evaluación
+
+Las particiones están fijadas en [protocol.json](protocol.json) antes de inferir validación. La descarga verifica los SHA-256 LFS de una revisión inmutable del mirror de L2-ARCTIC. Extrae únicamente las 150 muestras anotadas por hablante de validación, sus transcripciones y anotaciones. Guarda la licencia original y la procedencia en `data/apr/l2-arctic/`. Uso experimental no comercial; no redistribuir los audios en Git.
+
+```sh
+HF_HOME=data/apr/hf-cache data/apr/.venv/bin/python spikes/phonetic-evaluation/prepare.py
+HF_HOME=data/apr/hf-cache HF_HUB_DISABLE_TELEMETRY=1 data/apr/.venv/bin/python spikes/phonetic-evaluation/evaluate.py --output data/apr/runs/gop-validation-v1 --device cuda:0
+```
+
+Las comparaciones usan el mismo comando con `--model huper`, `--model w2v2-lv60` o `--model xeus` y otro `--output`. Sus revisiones y licencias están fijadas en `evaluate.py`.
+
+Los primeros tres modelos usan clases de Transformers. PhoneticXEUS ejecuta código de su revisión fija, descargado en `data/apr/vendor/`; se inspeccionó antes de ejecutar. `xeus.py` carga todos los pesos safetensors con `strict=True`, conserva autocondicionamiento en capas 4/8/12 y usa una ruta local para evitar que el wrapper upstream resuelva código de `main`. Así se evita además una incompatibilidad de ese wrapper con el cargador de Transformers 5. Sus diftongos se alinean como dos átomos IPA y se agregan a una oportunidad esperada; no se equipara su tasa de errores atómicos con PER ARPAbet ni se calcula diagnóstico de sonidos producidos.
+
+`--output` exige un directorio nuevo. Los logits se conservan en `data/apr/logits/w2v2-base/`, con hash de audio, revisión y vocabulario. Para repetir la puntuación sin GPU ni descargar pesos:
+
+```sh
+data/apr/.venv/bin/python spikes/phonetic-evaluation/evaluate.py --cached-only --device cpu --output data/apr/runs/gop-validation-replay
+```
+
+Variantes ensayadas, también sobre los mismos logits y sin entrenamiento:
+
+```sh
+data/apr/.venv/bin/python spikes/phonetic-evaluation/rescore_ctc.py --input data/apr/runs/gop-validation-v2 --output data/apr/runs/gop-af-sd-replay --device cuda:0
+data/apr/.venv/bin/python spikes/phonetic-evaluation/calibrate.py --input data/apr/runs/gop-validation-v2 --output data/apr/runs/gop-calibrated-replay
+data/apr/.venv/bin/python spikes/phonetic-evaluation/calibrate.py --input data/apr/runs/gop-validation-v2 --target-precision .80 --output data/apr/runs/gop-p80-replay
+data/apr/.venv/bin/python spikes/phonetic-evaluation/rescore_free.py --input data/apr/runs/gop-validation-v2 --output data/apr/runs/gop-free-replay
+```
+
+`gop-validation-v2` es la repuntuación actual del modelo base, generada con `evaluate.py --cached-only`. Para reproducir desde cero basta ejecutar `evaluate.py` con ese nombre como salida. `rescore_ctc.py` calcula GOP-CTC-AF-SD por enumeración de sustituciones/borrado y suma CTC de sus alineaciones. `calibrate.py` explora umbrales por sonido y registra soporte mínimo de 20 detecciones en tres hablantes, junto con la comprobación dejando fuera un hablante de validación. Esta variante por sonido requiere revisión de S01-P-01/S08-P-01; no sustituye automáticamente el umbral global del plan.
+
+La salida incluye `units.jsonl` (oportunidades y errores), `utterances.json` (hashes y denominadores), curvas precisión-recall y `report.json` (configuración, resultados e intervalos por hablante). El umbral se elige solo en validación. Las inserciones se cuentan aparte: no tienen una unidad esperada a la que atribuirlas en METRICS §2. No se declara medida la detección de inserciones.
+
+## Verificaciones
+
+```sh
+data/apr/.venv/bin/python -m unittest discover -s spikes/phonetic-evaluation -p 'test_*.py' -v
+data/apr/.venv/bin/python -m compileall -q spikes/phonetic-evaluation
+git diff --check
+```
+
+La alineación se contrasta con enumeración exhaustiva de rutas CTC pequeñas, incluidas repeticiones y blanks. Las métricas cubren denominadores nulos, empates, selección del umbral y bootstrap por hablante. Estas comprobaciones no sustituyen las pruebas de producto S08-CA-*.
+
+## Límites del experimento
+
+- El texto fonético esperado se reconstruye desde las etiquetas canónicas del corpus; los tiempos y errores humanos no entran en la puntuación. La transferencia a G2P de frases nuevas requiere otra comprobación.
+- El mapeo ARPAbet/IPA y sus variantes están explícitos en `phonetics.py`. Se elimina estrés léxico, `AX` se agrupa con `AH` y se corrigen dos erratas originales (`ER)` y `Y_`). Las desviaciones `*` conservan la etiqueta de error del corpus; no prueban un problema de comprensión según RNF-06.
+- GOP es una razón de posteriors en estados no blank de Viterbi CTC. Su puntuación no es una probabilidad de error. La segunda variante exige además desacuerdo de la decodificación libre; no se usa ASR → G2P como observación acústica.
+- Los intervalos estimados son de estados acústicos alineados. Las omisiones pueden forzar una alineación débil. Falta calibrar incertidumbre y validez de anclas antes del adaptador real.
+- Los resultados son de calibración sobre seis hablantes; el bootstrap no convierte seis hablantes en una muestra amplia ni elimina el optimismo de seleccionar en validación.
+
+Investigación y resultados: [investigación APR](../../docs/experiments/INVESTIGACION-APR.md), [métricas](../../docs/experiments/METRICS.md).
+
+`adapter.py` normaliza puntuaciones compatibles con C-05 para fixtures, con versiones, IDs estables, cobertura y evidencia separadas. Conserva GOP en nats como escala de confianza, omite el diagnóstico observado y exige unidades revisadas pedagógicamente para emitir evidencia. No autoriza audio, valida anclas, ejecuta la cola ni publica en sesiones: esas conexiones siguen pendientes.
+
+## Validez de anclas
+
+```sh
+HF_HOME=data/apr/hf-cache data/apr/.venv/bin/python spikes/phonetic-evaluation/validity.py --output data/apr/runs/anchor-validity-synthetic-v1 --device cuda:0
+```
+
+Usa los 900 originales y, sobre los primeros 20 enunciados de cada hablante de validación, genera silencio, truncado al primer 25 %, ruido sin voz y referencia de otro texto. La voz con ruido a 0 dB se informa como estrés sin etiqueta humana. Calibra energía y apoyo acústico del texto, conservando errores de pronunciación como muestras válidas. El objetivo técnico de falso inválido ≤1 % es exploratorio; no es un criterio aprobado. No sustituye las muestras grabadas con B ni la prueba de micrófono del producto.

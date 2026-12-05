@@ -45,6 +45,8 @@ Para cambios de documentación, comprueba enlaces locales, rutas y coherencia co
 
 Para cambios de código, ejecuta las comprobaciones pertinentes a las rutas afectadas. Al introducir herramientas de pruebas, formato o análisis, añade aquí los comandos que deban ejecutar los agentes.
 
+- Evaluación fonética (`spikes/phonetic-evaluation/`): `data/apr/.venv/bin/python -m unittest discover -s spikes/phonetic-evaluation -p 'test_*.py' -v` y `data/apr/.venv/bin/python -m compileall -q spikes/phonetic-evaluation`. Preparación y ejecución reproducible en su [README](spikes/phonetic-evaluation/README.md).
+
 Relaciona los cambios con los criterios de la spec afectada y registra su evidencia; marca como satisfechos únicamente los criterios efectivamente comprobados.
 
 Al entregar un cambio, indica qué verificaste y qué quedó sin comprobar. No presentes una comprobación no ejecutada como aprobada.
