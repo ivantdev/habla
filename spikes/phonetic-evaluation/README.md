@@ -75,3 +75,15 @@ HF_HOME=data/apr/hf-cache data/apr/.venv/bin/python spikes/phonetic-evaluation/v
 ```
 
 Usa los 900 originales y, sobre los primeros 20 enunciados de cada hablante de validación, genera silencio, truncado al primer 25 %, ruido sin voz y referencia de otro texto. La voz con ruido a 0 dB se informa como estrés sin etiqueta humana. Calibra energía y apoyo acústico del texto, conservando errores de pronunciación como muestras válidas. El objetivo técnico de falso inválido ≤1 % es exploratorio; no es un criterio aprobado. No sustituye las muestras grabadas con B ni la prueba de micrófono del producto.
+
+## Transferencia del texto a la referencia fonética
+
+Con eSpeak NG 1.52.0 instalado en el sistema, sin GPU ni nueva inferencia:
+
+```sh
+data/apr/.venv/bin/python spikes/phonetic-evaluation/audit_g2p.py --output data/apr/runs/g2p-transfer-replay
+```
+
+Se genera la referencia desde las 900 transcripciones de validación y se comprueba la alineación con los logits XLSR existentes. Se preservan diftongos y se descomponen los tokens compuestos mediante el inventario explícito. Si un sonido no tiene mapeo, toda la referencia queda sin alinear: no se elimina el sonido ni se rechaza la voz del estudiante. No se reasignan etiquetas humanas a oportunidades distintas para calcular precisión.
+
+El comando termina el texto de `--stdin` con un salto de línea: sin él, esta versión de eSpeak puede pronunciar mal la última palabra (`time` como /tɪm/). La prueba con `time` y `game` verifica este comportamiento usando el ejecutable real. [Resultados y referencias provisionales](../../docs/experiments/TRANSFERENCIA-G2P.md).

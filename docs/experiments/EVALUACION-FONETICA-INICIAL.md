@@ -20,7 +20,7 @@ L2-ARCTIC v5.0, habla leída y anotaciones manuales. Procedencia: [autores](http
 
 Cero hablantes compartidos. Validación cubre árabe, español, coreano, chino, vietnamita e hindi: un hablante por L1, tres mujeres y tres hombres según los metadatos originales. **900 grabaciones, 29.757 fonemas esperados: 25.384 correctos, 3.632 sustituciones y 741 omisiones.** Otras **267 inserciones** se contabilizan aparte: no se inventa una oportunidad esperada ni se declara medida su detección. Ningún fallo de alineación en estas 900 muestras.
 
-La secuencia canónica se reconstruye de los fonemas esperados del corpus. La anotación de error y los tiempos humanos se usan exclusivamente para contrastar la salida, nunca para calcular GOP o forzar los límites. Falta medir el cambio a G2P de frases nuevas.
+La secuencia canónica se reconstruye de los fonemas esperados del corpus. La anotación de error y los tiempos humanos se usan exclusivamente para contrastar la salida, nunca para calcular GOP o forzar los límites. Una [auditoría posterior de G2P](TRANSFERENCIA-G2P.md) comprobó mapeo y alineación desde texto, pero todavía falta medir su efecto sobre la detección con referencias revisadas.
 
 ## Modelos y métodos ejecutados
 
