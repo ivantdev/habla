@@ -87,3 +87,25 @@ data/apr/.venv/bin/python spikes/phonetic-evaluation/audit_g2p.py --output data/
 Se genera la referencia desde las 900 transcripciones de validación y se comprueba la alineación con los logits XLSR existentes. Se preservan diftongos y se descomponen los tokens compuestos mediante el inventario explícito. Si un sonido no tiene mapeo, toda la referencia queda sin alinear: no se elimina el sonido ni se rechaza la voz del estudiante. No se reasignan etiquetas humanas a oportunidades distintas para calcular precisión.
 
 El comando termina el texto de `--stdin` con un salto de línea: sin él, esta versión de eSpeak puede pronunciar mal la última palabra (`time` como /tɪm/). La prueba con `time` y `game` verifica este comportamiento usando el ejecutable real. [Resultados y referencias provisionales](../../docs/experiments/TRANSFERENCIA-G2P.md).
+
+## Web local para probar el micrófono
+
+Desde la raíz, con el entorno anterior, `espeak-ng` y `ffmpeg` instalados:
+
+```sh
+HF_HOME=data/apr/hf-cache HF_HUB_OFFLINE=1 HF_HUB_DISABLE_TELEMETRY=1 data/apr/.venv/bin/python spikes/phonetic-evaluation/web_demo.py --device cuda:1 --port 8766
+```
+
+Abrir **http://localhost:8766**, elegir o editar una frase, permitir el micrófono y pulsar «Detener y analizar». También admite cargar audio de hasta 20 segundos/4 MB. `--device cpu` permite ejecutarla sin CUDA. Se carga y calienta una sola vez el checkpoint XLSR fijado; los archivos del modelo deben estar ya en la caché. No se necesitan paquetes web adicionales.
+
+La IPA esperada procede del texto mediante eSpeak; la IPA reconocida procede del audio mediante decodificación CTC libre. La tabla usa alineación forzada y el perfil conservador experimental conservado en la evidencia JSON, con umbrales solamente para L/P/TH/Z. «Sin señalamiento» no implica pronunciación correcta; la hipótesis alineada tampoco es una transcripción humana. Una referencia no mapeada conserva la IPA libre y omite la comparación. La señal de muy baja energía no genera hipótesis fonéticas.
+
+El servidor escucha solo en `127.0.0.1`, limita las entradas, verifica origen/Host y admite un análisis a la vez. El audio se decodifica en memoria y no se guarda; el reproductor conserva una copia temporal en el navegador. No existe historial, API del producto ni envío de grabaciones a proveedores externos.
+
+Esta prueba con micrófono fue solicitada explícitamente por Ivan y permanece en el módulo experimental de C. No conecta las interfaces reales bloqueadas en S01-P-01/S08-P-01 ni declara cerrados sus criterios. El campo de texto permite pegar una hipótesis de lo que quiso decir el usuario; no integra ni modifica el trabajo LLM de B. Antes de comparar en conversación hay que tratar su incertidumbre y las variantes aceptables de pronunciación. [Decisiones y comprobaciones de esta demo](../../docs/experiments/DEMO-PRONUNCIACION.md).
+
+Comprobar también la sintaxis del cliente:
+
+```sh
+node --check spikes/phonetic-evaluation/web/app.js
+```
