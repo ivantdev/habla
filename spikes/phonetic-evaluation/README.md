@@ -153,3 +153,30 @@ data/apr/.venv/bin/python spikes/phonetic-evaluation/run_committee.py --audio ha
 ```
 
 El perfil requiere exactamente XEUS/base en las revisiones fijadas. La fusión verifica el mismo PCM y referencia; conserva candidatos, evidencia y cobertura, sin declarar diagnóstico de fonemas producidos. No modifica la demo ni integra el producto. [Resultados y decisión para el MVP](../../docs/experiments/COMITE-APR.md): las reglas de acuerdo obligatorio ensayadas no se recomiendan como detector principal.
+
+## Puntuador Phonoryx ya entrenado
+
+Prueba sin entrenamiento propio y sin servicios externos. No se adopta como detector: [resultados y límites](../../docs/experiments/PUNTUADOR-PREENTRENADO.md). El adaptador de frases sigue el benchmark por palabra de Phonoryx (MIT); los pesos publicados conservan los términos FunASR 1.1.
+
+Preparar por separado del entorno de la demo:
+
+```sh
+git clone https://github.com/zhihz/Phonoryx.git data/apr/vendor/phonoryx
+git -C data/apr/vendor/phonoryx checkout e875968163e20fd411415ae31d90afed6c31f143
+uv pip install --python data/apr/.venv/bin/python --target data/apr/phonoryx-deps --no-deps -r spikes/phonetic-evaluation/requirements-phonoryx.lock
+HF_HOME=data/apr/hf-cache data/apr/.venv/bin/python data/apr/vendor/phonoryx/scripts/download_model.py --output data/apr/phonoryx-model/SenseVoiceSmall
+```
+
+Los checkpoints se usan directamente desde `assets/research-heads/`, verificando el manifiesto; no se ejecutan scripts de entrenamiento. Prueba con audio propio:
+
+```sh
+PYTHONPATH=data/apr/phonoryx-deps:data/apr/vendor/phonoryx/src HF_HUB_OFFLINE=1 data/apr/.venv/bin/python spikes/phonetic-evaluation/run_phonoryx.py --audio habla-prueba-david-bought.webm --text 'David bought a very big bag for the trip.' --output data/apr/runs/phonoryx-user-replay --device cuda:1
+```
+
+Repetir la evaluación pública, con la validación L2-ARCTIC preparada por los pasos iniciales:
+
+```sh
+PYTHONPATH=data/apr/phonoryx-deps:data/apr/vendor/phonoryx/src HF_HUB_OFFLINE=1 data/apr/.venv/bin/python spikes/phonetic-evaluation/evaluate_phonoryx.py --output data/apr/runs/phonoryx-validation-replay --device cuda:1
+```
+
+`--output` exige un directorio nuevo. Las puntuaciones 0–2 por sonido y 0–10 por palabra no son probabilidades. El comando no genera observaciones pedagógicas ni una nota global. No cambia los modelos de la web en 8766.
