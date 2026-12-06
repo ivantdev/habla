@@ -1,11 +1,11 @@
 import io
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import numpy as np
 import soundfile as sf
 
-from web_demo import checked_text, decode_audio, reference
+from web_demo import DEMO_MODELS, Engine, checked_text, decode_audio, reference
 
 
 class WebDemoTest(unittest.TestCase):
@@ -38,6 +38,22 @@ class WebDemoTest(unittest.TestCase):
         generated = {"ipa": "ð|ə f|ɔːɹ", "phones": ["DH", "AH", "F", "AO", "R"], "unsupported_tokens": []}
         with patch("web_demo.reference_from_text", return_value=generated):
             self.assertEqual(reference("the floor")["unit_ipa"], ["ð", "ə", "f", "ɔː", "ɹ"])
+
+    def test_expected_text_does_not_change_free_transcription(self):
+        engine = Engine.__new__(Engine)
+        engine.key = "w2v2-base"
+        engine.config = DEMO_MODELS[engine.key]
+        engine.profile = {"thresholds": {}, "calibration_version": "fixture"}
+        engine.blank_id = 0
+        engine.vocab = {"<pad>": 0, "p": 1, "b": 2}
+        engine.infer = Mock(return_value=np.array([[0., 10., -10.], [10., 0., 0.]]))
+        results = []
+        for phone, ipa in [("P", "p"), ("B", "b")]:
+            with patch("web_demo.reference", return_value={"phones": [phone], "unit_ipa": [ipa]}):
+                results.append(engine.analyze(np.full(16000, .1, dtype=np.float32), "fixture"))
+        self.assertEqual(results[0]["observed_ipa"], results[1]["observed_ipa"])
+        self.assertEqual(results[0]["reference_comparison"]["distance"], 0)
+        self.assertEqual(results[1]["reference_comparison"]["distance"], 1)
 
 
 if __name__ == "__main__":

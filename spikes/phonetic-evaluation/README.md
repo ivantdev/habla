@@ -12,7 +12,7 @@ uv --cache-dir /tmp/habla-apr-uv-cache pip install --python data/apr/.venv/bin/p
 uv --cache-dir /tmp/habla-apr-uv-cache pip install --python data/apr/.venv/bin/python -r spikes/phonetic-evaluation/requirements.lock
 ```
 
-El lock corresponde a Linux, PyTorch CUDA 13.0 y las GPU del PC de Ivan. `nvidia-smi` debe funcionar en el contexto donde se ejecute la inferencia. En esta sesión el sandbox no ve el controlador; fuera de él sí funciona. No se requiere token de Hugging Face para los artefactos usados.
+El lock corresponde a Linux, PyTorch CUDA 13.0 y las GPU del PC de Ivan. `nvidia-smi` debe funcionar en el contexto donde se ejecute la inferencia. En esta sesión el sandbox no ve el controlador; fuera de él sí funciona. Los modelos del estudio inicial son públicos; KoelLabs, añadido a la demo, requiere acceso en Hugging Face.
 
 ## Datos y evaluación
 
@@ -93,16 +93,32 @@ El comando termina el texto de `--stdin` con un salto de línea: sin él, esta v
 Desde la raíz, con el entorno anterior, `espeak-ng` y `ffmpeg` instalados:
 
 ```sh
-HF_HOME=data/apr/hf-cache HF_HUB_OFFLINE=1 HF_HUB_DISABLE_TELEMETRY=1 data/apr/.venv/bin/python spikes/phonetic-evaluation/web_demo.py --device cuda:1 --port 8766
+HF_HOME=data/apr/hf-cache HF_HUB_OFFLINE=1 HF_HUB_DISABLE_TELEMETRY=1 data/apr/.venv/bin/python spikes/phonetic-evaluation/web_demo.py --device cuda:1 --port 8766 --models xeus koel w2v2-base
 ```
 
-Abrir **http://localhost:8766**, elegir o editar una frase, permitir el micrófono y pulsar «Detener y analizar». También admite cargar audio de hasta 20 segundos/4 MB. `--device cpu` permite ejecutarla sin CUDA. Se carga y calienta una sola vez el checkpoint XLSR fijado; los archivos del modelo deben estar ya en la caché. No se necesitan paquetes web adicionales.
+Abrir **http://localhost:8766**, elegir o editar una frase, permitir el micrófono y pulsar «Detener y comparar». También admite cargar audio de hasta 20 segundos/4 MB, volver a comparar el mismo audio y descargarlo mediante una acción explícita. Se cargan y calientan una vez PhoneticXEUS, KoelLabs English y la base anterior. `--device cpu` permite ejecutarlos sin CUDA. No se necesitan paquetes web adicionales.
 
-La IPA esperada procede del texto mediante eSpeak; la IPA reconocida procede del audio mediante decodificación CTC libre. La tabla usa alineación forzada y el perfil conservador experimental conservado en la evidencia JSON, con umbrales solamente para L/P/TH/Z. «Sin señalamiento» no implica pronunciación correcta; la hipótesis alineada tampoco es una transcripción humana. Una referencia no mapeada conserva la IPA libre y omite la comparación. La señal de muy baja energía no genera hipótesis fonéticas.
+Los pesos deben estar descargados: XEUS y la base usan las revisiones del estudio inicial. KoelLabs está fijado en `67d248e15989203d3538ae04e8d2cf44f5b3edad`. Aceptar primero el acceso en [su página](https://huggingface.co/KoelLabs/xlsr-english-01), iniciar sesión con `data/apr/.venv/bin/hf auth login` y descargar:
+
+```sh
+data/apr/.venv/bin/hf download KoelLabs/xlsr-english-01 --revision 67d248e15989203d3538ae04e8d2cf44f5b3edad --cache-dir data/apr/hf-cache/hub
+```
+
+Este comando usa la sesión HF habitual; no cambiar `HF_HOME` al descargar si el token está en la ubicación predeterminada. El servidor sí usa la caché local y modo sin conexión. Para ejecutarlo sin KoelLabs, usar `--models xeus w2v2-base`; para cargar solo la base, `--models w2v2-base`.
+
+La IPA esperada procede del texto mediante eSpeak; las tres IPA nativas proceden del audio mediante decodificación CTC libre. La distancia usa el mismo inventario inglés normalizado para todos, divide diftongos y omite nasalización/aspiración. Se conservan símbolos desconocidos como diferencias. Bajo el supuesto de lectura correcta, menor distancia favorece al reconocedor; no es confianza ni precisión de detección. La tabla adicional usa alineación forzada: solo la base conserva sus umbrales experimentales L/P/TH/Z, sin transferirlos a XEUS/KoelLabs. Una referencia no mapeada conserva la IPA libre y omite la comparación. La señal de muy baja energía no genera hipótesis fonéticas.
 
 El servidor escucha solo en `127.0.0.1`, limita las entradas, verifica origen/Host y admite un análisis a la vez. El audio se decodifica en memoria y no se guarda; el reproductor conserva una copia temporal en el navegador. No existe historial, API del producto ni envío de grabaciones a proveedores externos.
 
 Esta prueba con micrófono fue solicitada explícitamente por Ivan y permanece en el módulo experimental de C. No conecta las interfaces reales bloqueadas en S01-P-01/S08-P-01 ni declara cerrados sus criterios. El campo de texto permite pegar una hipótesis de lo que quiso decir el usuario; no integra ni modifica el trabajo LLM de B. Antes de comparar en conversación hay que tratar su incertidumbre y las variantes aceptables de pronunciación. [Decisiones y comprobaciones de esta demo](../../docs/experiments/DEMO-PRONUNCIACION.md).
+
+Comprobación técnica de los tres modelos, con el servidor encendido y un directorio nuevo:
+
+```sh
+data/apr/.venv/bin/python spikes/phonetic-evaluation/compare_samples.py --output data/apr/runs/demo-three-models-replay
+```
+
+Usa la primera muestra anotada de cada uno de los seis hablantes de validación, sin tocar prueba. Registra hashes del mismo PCM, versiones, textos y salidas. KoelLabs declara entrenamiento con L2-ARCTIC: esta comprobación no mide generalización ni selecciona al ganador. Licencias: XEUS CC-BY-NC-SA-4.0, KoelLabs AGPL-3.0 y base Apache-2.0; el acceso HF a KoelLabs implica compartir información de la cuenta con sus autores, sin enviarles grabaciones locales.
 
 Comprobar también la sintaxis del cliente:
 

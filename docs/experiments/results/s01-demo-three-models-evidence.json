@@ -1,0 +1,164 @@
+{
+  "purpose": "technical_smoke_not_independent_benchmark_or_test",
+  "date": "2026-12-06T01:06:18.011696+00:00",
+  "command": [
+    "/home/ivan/dev/habla/data/apr/.venv/bin/python",
+    "spikes/phonetic-evaluation/compare_samples.py",
+    "--output",
+    "data/apr/runs/demo-three-models-v2"
+  ],
+  "protocol_sha256": "410da40518630a6a87844a5d2e00d212d2c272842ed89d067e5c314d0a3e8123",
+  "dataset_manifest_sha256": "f99d090bfd0e787f95c2325301d87ae441d98f1867522c4f74638da70c6324f6",
+  "source_hashes": {
+    "smoke.py": "c58697fdb632ba62120522db454258bce517ce46187d9aea8c10ba0cc8ffea67",
+    "adapter.py": "f5a0ff2dc0149d837027af1ee93a3bcf239c41d55bb4cdc718341acb7a32ccc5",
+    "web_demo.py": "aa9d5bdc739485f8f622aa3ca3924fb3cd9ba76f91ff9374e7c20f55c722475b",
+    "validity.py": "5691019eea14e8cfb0eda33674c98bde73311574edd0239914d8e31b74701b27",
+    "metrics.py": "ccda98bdf82e6abaf8ee771fd2e9c5237b7713088459725241976433b9c28ab0",
+    "ctc_gop.py": "7f7e2cfc584e799e42ab284d1d6ee94cb6f05998e3c3c8d4725ab3bcf6e035f8",
+    "audit_g2p.py": "aae3e9a5e0bbffca2d988a7ec0ce2f290de5f3892b48826815b0a5db9ff7e93e",
+    "rescore_free.py": "a874a11294a205572d0a5a18639e3f059bb63899fd3c309d5032976873e47778",
+    "recognition.py": "da1ddf75a625a20e271b2bb2c2abcb0881a2f2742de75893ecd72209c8f0ade5",
+    "compare_samples.py": "2dc4cc2bcae57e9693f819e2a585165b65b2f8d46a1585f88a5b4d966ae5799e",
+    "test_adapter.py": "f4e1ba738ae7cb1038b8e8e5ecca98a7efca791a8bbfe5f148a52ce405d2d8ea",
+    "test_ctc_gop.py": "43bf4c3447bd78f7e6f644b6aded65204086e1b15368ff882cc42f8d66bd0f37",
+    "test_validity.py": "106b970ceb73cd599be12546aae8f47e83e286d152c1392538c9f2770d3a19bc",
+    "test_xeus.py": "c6fd08dae864690fc49cb588faf66feccd6ea6669f733742e729bc5295a8daff",
+    "test_calibrate.py": "0a7bc6b65cec338a84d3406f4c03d937eb5f82241e87c4c39ec45e228c5e5b19",
+    "test_free.py": "d925388b0f86f33f87e288cb9515391c67312bf7f540435347608deac2a8c94f",
+    "xeus.py": "9f4224aed31bccc8aeb20723581e414a8820f71f8b93f5f206d09fefbcab4743",
+    "prepare.py": "118e343a3192be8c3fab66ab4dcabe10609b9a54e6cda716d987f069a797ad82",
+    "test_web_demo.py": "c188f56929e8ca6609fe008def95545d3529de62e04720379172c478381304df",
+    "test_phonetics.py": "8d3cbd236f1a926e9fca36b3ea44d73f1d7467bb491e0fe115dba2a95ac55223",
+    "test_g2p.py": "ba5aa4840256bdf2f44804a99efc003c344ed4efa16631b86ef3d5f53ff2e608",
+    "rescore_ctc.py": "9d18decf56e9d18e29859eba8f076d52627f2137fbabfea0d9fd849272053d42",
+    "phonetics.py": "f8a3ac9e6229491793778e88bfebf73b5c68e658b5fb595b1c11adc82b439b1e",
+    "evaluate.py": "da3595fa31bf07e5f31b568bc8a2456088859dabdd04dd690b3ff0d1ea06a8be",
+    "test_recognition.py": "4db7a02f496c706b1e2b41567cf82c5bd766166b0acc323cc3ffa2eebcc45f95",
+    "calibrate.py": "673c19ddd61b5756c91a3a9ee505cc210960552e32e72acc70755cfe6153041c"
+  },
+  "results": {
+    "koel": {
+      "model": "KoelLabs/xlsr-english-01",
+      "revision": "67d248e15989203d3538ae04e8d2cf44f5b3edad",
+      "utterances": 6,
+      "compared_utterances": 6,
+      "distance": 31,
+      "reference_units": 234,
+      "distance_rate": 0.13247863247863248
+    },
+    "w2v2-base": {
+      "model": "facebook/wav2vec2-xlsr-53-espeak-cv-ft",
+      "revision": "2c733782da5604684829819a5eb744c193fe9398",
+      "utterances": 6,
+      "compared_utterances": 6,
+      "distance": 55,
+      "reference_units": 234,
+      "distance_rate": 0.23504273504273504
+    },
+    "xeus": {
+      "model": "changelinglab/PhoneticXeus",
+      "revision": "ed64f14aeb0e903a80a825cf67a079aa8f93d3ac",
+      "utterances": 6,
+      "compared_utterances": 6,
+      "distance": 30,
+      "reference_units": 234,
+      "distance_rate": 0.1282051282051282
+    }
+  },
+  "limitations": [
+    "Canonical text is not a human transcription of produced phones.",
+    "KoelLabs declares training on L2-ARCTIC: not an independent quality benchmark.",
+    "Six samples only; no model selection or calibrated confidence implied.",
+    "No final test speakers or SpeechOcean used."
+  ],
+  "report_sha256": "d8170f5c9a72aa31efac12f8c8780c2f9811271919060fd6c390348b6a6c5e1f",
+  "normalization_version": "english-atoms-v2-ignore-nasalization-aspiration",
+  "hardware": "RTX 5090, cuda:1; float32; mono16k; CTC greedy; warmed models",
+  "samples": [
+    {
+      "uid": "ABA/arctic_a0003",
+      "speaker": "ABA",
+      "l1": "Arabic",
+      "audio_sha256": "7de8460df56aaf4cc907d5fc0b4b0ff593cbf1142421207ae9582da1e4937651",
+      "transcript_sha256": "b7c2369e576b8f044a14ac2de56c2292e5423a3f86183732661cddfe3f25be01",
+      "audio_sha256_pcm16k": "abcc02cd18b428d9153e0adeb6ff08c746c275bf372cbe54a6813d1392974766",
+      "all_models_same_pcm": true,
+      "distances": {
+        "xeus": 6,
+        "koel": 5,
+        "w2v2-base": 14
+      }
+    },
+    {
+      "uid": "ERMS/arctic_a0003",
+      "speaker": "ERMS",
+      "l1": "Spanish",
+      "audio_sha256": "c754c1b74d80c82e5e0c7cba104c85e8f875072029e12b2c9939bb43ce928c75",
+      "transcript_sha256": "b7c2369e576b8f044a14ac2de56c2292e5423a3f86183732661cddfe3f25be01",
+      "audio_sha256_pcm16k": "2869cd765ffd939eebc00611998f7bae8049e029e9d39e41d306fb71a16fd89e",
+      "all_models_same_pcm": true,
+      "distances": {
+        "xeus": 8,
+        "koel": 5,
+        "w2v2-base": 5
+      }
+    },
+    {
+      "uid": "HKK/arctic_a0003",
+      "speaker": "HKK",
+      "l1": "Korean",
+      "audio_sha256": "5d84944ec35455f2832af8548543df41a66076630aaf16219600b47517fd7330",
+      "transcript_sha256": "b7c2369e576b8f044a14ac2de56c2292e5423a3f86183732661cddfe3f25be01",
+      "audio_sha256_pcm16k": "5cf777c6586b965865cd13eea5e381a9f88ee89078ce37349cd89754075c3f49",
+      "all_models_same_pcm": true,
+      "distances": {
+        "xeus": 4,
+        "koel": 4,
+        "w2v2-base": 9
+      }
+    },
+    {
+      "uid": "LXC/arctic_a0003",
+      "speaker": "LXC",
+      "l1": "Chinese",
+      "audio_sha256": "b28062f1130423f2a45513d6cbcc239debf48e767002ac88595831cc608d554e",
+      "transcript_sha256": "b7c2369e576b8f044a14ac2de56c2292e5423a3f86183732661cddfe3f25be01",
+      "audio_sha256_pcm16k": "c1e7357174912b6e18c5766a8639d397189125906feed8d6bda54842d78fc66f",
+      "all_models_same_pcm": true,
+      "distances": {
+        "xeus": 6,
+        "koel": 8,
+        "w2v2-base": 14
+      }
+    },
+    {
+      "uid": "PNV/arctic_a0003",
+      "speaker": "PNV",
+      "l1": "Vietnamese",
+      "audio_sha256": "8d3e11a555059f17231781535905696e0b80853278038750c6ccba647b90c728",
+      "transcript_sha256": "b7c2369e576b8f044a14ac2de56c2292e5423a3f86183732661cddfe3f25be01",
+      "audio_sha256_pcm16k": "c55c3099cf0e41e4932fa1893d4a73f7ccfe112074d532dcc62cbce8f91d47c0",
+      "all_models_same_pcm": true,
+      "distances": {
+        "xeus": 3,
+        "koel": 6,
+        "w2v2-base": 6
+      }
+    },
+    {
+      "uid": "SVBI/arctic_a0003",
+      "speaker": "SVBI",
+      "l1": "Hindi",
+      "audio_sha256": "aebb5ffe979aa3698b4fe2ff44b1d1be622f9c2f65e2b5e030986972ff4a5ac9",
+      "transcript_sha256": "b7c2369e576b8f044a14ac2de56c2292e5423a3f86183732661cddfe3f25be01",
+      "audio_sha256_pcm16k": "9377b8ec98d1113dc2d26812e3f11d97d0a5b9322c589beb9223d427f609cac7",
+      "all_models_same_pcm": true,
+      "distances": {
+        "xeus": 3,
+        "koel": 3,
+        "w2v2-base": 7
+      }
+    }
+  ]
+}

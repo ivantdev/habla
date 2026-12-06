@@ -2,6 +2,7 @@
 
 import argparse
 import base64
+import hashlib
 import json
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -18,12 +19,19 @@ from transformers import AutoFeatureExtractor, AutoModelForCTC, AutoTokenizer
 from audit_g2p import reference_from_text
 from phonetics import PHONE_IPA, group_log_probs, score_phones
 from smoke import MODEL_ID, REVISION
+from recognition import compare_reference, ctc_symbols
+from xeus import XEUS_ID, XEUS_REVISION, load_xeus, score_xeus
 
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 MAX_BODY = 6 * 1024 * 1024
 MAX_SECONDS = 20
+DEMO_MODELS = {
+    "xeus": {"id": XEUS_ID, "revision": XEUS_REVISION, "label": "PhoneticXEUS", "license": "CC-BY-NC-SA-4.0"},
+    "koel": {"id": "KoelLabs/xlsr-english-01", "revision": "67d248e15989203d3538ae04e8d2cf44f5b3edad", "label": "KoelLabs English", "license": "AGPL-3.0"},
+    "w2v2-base": {"id": MODEL_ID, "revision": REVISION, "label": "XLSR · base anterior", "license": "Apache-2.0"},
+}
 
 
 def checked_text(value):
@@ -59,21 +67,31 @@ def reference(text):
 
 
 class Engine:
-    def __init__(self, device):
+    def __init__(self, device, model_key="xeus"):
+        self.key = model_key
+        self.config = DEMO_MODELS[model_key]
         self.device = torch.device(device)
         if self.device.type == "cuda":
             if not torch.cuda.is_available():
                 raise RuntimeError("CUDA no disponible en este contexto; usa --device cpu.")
             torch.cuda.set_device(self.device)
-        self.extractor = AutoFeatureExtractor.from_pretrained(MODEL_ID, revision=REVISION, local_files_only=True)
-        self.tokenizer = AutoTokenizer.from_pretrained(MODEL_ID, revision=REVISION, local_files_only=True)
-        self.vocab = self.tokenizer.get_vocab()
-        self.model = AutoModelForCTC.from_pretrained(MODEL_ID, revision=REVISION, local_files_only=True).eval().to(self.device)
+        if model_key == "xeus":
+            self.model, self.vocab = load_xeus(self.device)
+            self.extractor = None
+            self.blank_id = self.vocab["<blank>"]
+        else:
+            kwargs = {"revision": self.config["revision"], "local_files_only": True}
+            self.extractor = AutoFeatureExtractor.from_pretrained(self.config["id"], **kwargs)
+            tokenizer = AutoTokenizer.from_pretrained(self.config["id"], **kwargs)
+            self.vocab = tokenizer.get_vocab()
+            self.model = AutoModelForCTC.from_pretrained(self.config["id"], **kwargs).eval().to(self.device)
+            self.blank_id = self.model.config.pad_token_id
         self.profile = json.loads((ROOT / "docs/experiments/results/s01-initial-evidence.json").read_text())["selected_experimental_profile"]
         self.infer(np.zeros(16000, dtype=np.float32))  # Calentar antes de habilitar la página.
 
     def infer(self, audio):
-        inputs = self.extractor(audio, sampling_rate=16000, return_tensors="pt").to(self.device)
+        inputs = ({"input_values": torch.from_numpy(audio.copy()).unsqueeze(0).to(self.device)}
+                  if self.extractor is None else self.extractor(audio, sampling_rate=16000, return_tensors="pt").to(self.device))
         with torch.inference_mode():
             return self.model(**inputs).logits[0].float().cpu().numpy()
 
@@ -83,23 +101,30 @@ class Engine:
         duration = len(audio) / 16000
         rms = float(np.sqrt(np.mean(audio.astype(np.float64) ** 2)))
         result = {"reference": expected, "duration_seconds": duration, "rms": rms,
-                  "model": MODEL_ID, "revision": REVISION, "units": [],
-                  "calibration_version": self.profile["calibration_version"]}
+                  "model": self.config["id"], "model_key": self.key, "label": self.config["label"],
+                  "revision": self.config["revision"], "license": self.config["license"], "units": [],
+                  "calibration_version": self.profile["calibration_version"] if self.key == "w2v2-base" else None}
         if rms < .001:
             return {**result, "observed_ipa": "", "notice": "La señal es muy baja. Acércate al micrófono y vuelve a grabar.",
                     "elapsed_seconds": time.perf_counter() - started}
         logits = self.infer(audio)
         # Decodificación acústica libre: NO se genera a partir del texto esperado.
-        result["observed_ipa"] = self.tokenizer.decode(logits.argmax(axis=1).tolist()).replace("|", "")
+        symbols = ctc_symbols(logits, self.vocab, self.blank_id)
+        result["observed_ipa"] = " ".join(symbols)
+        result["observed_symbols"] = symbols
         if expected["phones"] is None:
             result["notice"] = "La referencia contiene sonidos aún no mapeados. Se muestra la IPA libre, sin comparación por unidad."
         else:
+            result["reference_comparison"] = compare_reference(expected["phones"], symbols)
             try:
-                units, _, _ = score_phones(group_log_probs(logits, self.vocab), expected["phones"], duration)
+                if self.key == "xeus":
+                    units, _, _, _ = score_xeus(logits, self.vocab, expected["phones"], duration)
+                else:
+                    units, _, _ = score_phones(group_log_probs(logits, self.vocab), expected["phones"], duration)
                 for i, row in enumerate(units):
-                    threshold = self.profile["thresholds"].get(row["expected"])
+                    threshold = self.profile["thresholds"].get(row["expected"]) if self.key == "w2v2-base" else None
                     row.update(unit=i, expected_ipa=expected["unit_ipa"][i],
-                               observed_ipa=PHONE_IPA.get(row["observed"], ["?" if row["observed"] == "<other>" else "∅"])[0], threshold=threshold,
+                               observed_ipa="—" if self.key == "xeus" else PHONE_IPA.get(row["observed"], ["?" if row["observed"] == "<other>" else "∅"])[0], threshold=threshold,
                                status="uncalibrated" if threshold is None else
                                "review" if row["posterior_score"] >= threshold else "no_flag")
                 result["units"] = units
@@ -136,7 +161,9 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/config":
             anchors = json.loads((ROOT / "docs/experiments/results/s01-g2p-transfer-evidence.json").read_text())["draft_anchors"]
             return self.send(200, {"phrases": [{"id": a["id"], "text": a["text"]} for a in anchors],
-                                   "model": MODEL_ID, "device": str(self.server.engine.device), "max_seconds": MAX_SECONDS})
+                                   "models": [{"key": k, **e.config} for k, e in self.server.engines.items()],
+                                   "default_model": next(iter(self.server.engines)),
+                                   "device": str(self.server.engine.device), "max_seconds": MAX_SECONDS})
         files = {"/": ("index.html", "text/html; charset=utf-8"),
                  "/app.js": ("app.js", "text/javascript; charset=utf-8"),
                  "/style.css": ("style.css", "text/css; charset=utf-8")}
@@ -149,7 +176,7 @@ class Handler(BaseHTTPRequestHandler):
         if not self.allowed():
             return self.send(403, {"error": "Usa la página desde localhost."})
         path = urlsplit(self.path).path
-        if path not in {"/api/reference", "/api/analyze"}:
+        if path not in {"/api/reference", "/api/analyze", "/api/compare"}:
             return self.send(404, {"error": "Ruta no encontrada."})
         acquired = False
         try:
@@ -170,7 +197,20 @@ class Handler(BaseHTTPRequestHandler):
             if not isinstance(encoded, str):
                 raise ValueError("Falta la grabación.")
             audio = decode_audio(base64.b64decode(encoded, validate=True))
-            self.send(200, self.server.engine.analyze(audio, text))
+            if path == "/api/compare":
+                results = []
+                audio_hash = hashlib.sha256(audio.astype("<f4").tobytes()).hexdigest()
+                for key, engine in self.server.engines.items():
+                    try:
+                        results.append({**engine.analyze(audio, text), "audio_sha256_pcm16k": audio_hash})
+                    except Exception:
+                        results.append({"model_key": key, "label": engine.config["label"], "error": "Este modelo no pudo procesar el audio."})
+                self.send(200, {"results": results, "same_audio": True, "audio_sha256_pcm16k": audio_hash})
+            else:
+                key = payload.get("model", next(iter(self.server.engines)))
+                if key not in self.server.engines:
+                    raise ValueError("Modelo no cargado")
+                self.send(200, self.server.engines[key].analyze(audio, text))
         except (ValueError, TypeError, AttributeError, subprocess.TimeoutExpired):
             self.send(400, {"error": "Texto o audio no válidos. Usa una frase de hasta 180 caracteres y un audio de 0,25 a 20 segundos."})
         except Exception:
@@ -184,11 +224,15 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--device", default="cuda:1")
     parser.add_argument("--port", type=int, default=8766)
+    parser.add_argument("--models", nargs="+", choices=DEMO_MODELS, default=["xeus", "koel", "w2v2-base"])
     args = parser.parse_args()
-    print(f"Cargando {MODEL_ID} en {args.device}…", flush=True)
-    engine = Engine(args.device)
+    engines = {}
+    for key in dict.fromkeys(args.models):
+        print(f"Cargando {DEMO_MODELS[key]['id']} en {args.device}…", flush=True)
+        engines[key] = Engine(args.device, key)
     server = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
-    server.engine = engine
+    server.engines = engines
+    server.engine = next(iter(engines.values()))
     server.inference_lock = threading.Lock()
     print(f"Listo: http://localhost:{args.port} — audio solo en memoria, sin historial.", flush=True)
     try:
