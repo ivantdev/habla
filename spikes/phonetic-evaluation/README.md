@@ -180,3 +180,20 @@ PYTHONPATH=data/apr/phonoryx-deps:data/apr/vendor/phonoryx/src HF_HUB_OFFLINE=1 
 ```
 
 `--output` exige un directorio nuevo. Las puntuaciones 0–2 por sonido y 0–10 por palabra no son probabilidades. El comando no genera observaciones pedagógicas ni una nota global. No cambia los modelos de la web en 8766.
+
+## Detector ligero local entrenado
+
+Experimento autorizado por Ivan para adelantar esta comparación de la iteración 2. [Resultados](../../docs/experiments/CALIBRADOR-LIGERO-RESULTADOS.md): no se adopta ninguna de las variantes ensayadas. Se entrenan pesos pequeños en CPU sobre características acústicas de XLSR/XEUS; los reconocedores permanecen congelados. No hay APIs ni gastos. Requiere la preparación y evaluación de validación anteriores.
+
+```sh
+uv --cache-dir /tmp/habla-apr-uv-cache pip install --python data/apr/.venv/bin/python --target data/apr/detector-deps --no-deps -r spikes/phonetic-evaluation/requirements-detector.lock
+data/apr/.venv/bin/python spikes/phonetic-evaluation/prepare_training.py
+HF_HOME=data/apr/hf-cache HF_HUB_OFFLINE=1 HF_HUB_DISABLE_TELEMETRY=1 data/apr/.venv/bin/python spikes/phonetic-evaluation/extract_detector_training.py --output data/apr/runs/detector-training-features-replay --device cuda:1
+PYTHONPATH=data/apr/detector-deps data/apr/.venv/bin/python spikes/phonetic-evaluation/train_detector.py --training data/apr/runs/detector-training-features-replay --output data/apr/runs/detector-logistic-replay
+PYTHONPATH=data/apr/detector-deps data/apr/.venv/bin/python spikes/phonetic-evaluation/train_detector.py --training data/apr/runs/detector-training-features-replay --protocol spikes/phonetic-evaluation/detector_hist_protocol.json --output data/apr/runs/detector-hist-replay
+PYTHONPATH=data/apr/detector-deps data/apr/.venv/bin/python spikes/phonetic-evaluation/train_detector.py --training data/apr/runs/detector-training-features-replay --protocol spikes/phonetic-evaluation/detector_hist_protocol.json --calibration-target 0.8 --output data/apr/runs/detector-hist-p80-replay
+```
+
+`prepare_training.py` descarga y verifica solo los doce hablantes de entrenamiento; YBAA tiene 149 anotaciones, los demás 150. La extracción produce exactamente las mismas oportunidades para ambos motores y registra las dos anotaciones YDCK con límites de un tier auxiliar inconsistentes, sin cambiar sus fonemas. `train_detector.py` verifica hashes, revisiones, audios y particiones; ajusta pesos únicamente con entrenamiento y elige capacidad/umbral dejando fuera cada voz de validación. Las categorías desconocidas no amplían el vocabulario entrenado.
+
+`report.json` contiene métricas al recalibrar con toda validación (`in_sample`) y excluyendo hablantes (`held_out`), desglose por L1, IC, tiempos, comandos y hashes. `profile.json`, `detector.joblib`, curva PR y predicciones se conservan en el directorio local ignorado; `eligible_for_demo_adoption` es falso en las tres variantes. La puntuación del clasificador no es una probabilidad calibrada de error. No se conecta a la web ni a C-05. La prueba final permanece reservada.

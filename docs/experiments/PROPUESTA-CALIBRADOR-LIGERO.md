@@ -1,8 +1,8 @@
 # Propuesta de siguiente experimento — calibrador ligero de GOP
 
-**Estado:** propuesta de C, pendiente de acuerdo para adelantar trabajo de la iteración 2. No implementado ni entrenado. **Motivo:** [cuatro reconocedores y varias puntuaciones GOP](EVALUACION-FONETICA-INICIAL.md) aún ofrecen recall bajo al controlar falsos señalamientos.
+**Estado, 2026-12-05:** experimento local autorizado expresamente por Ivan tras aclarar coste y duración, implementado y ejecutado. Regresión logística y árboles pequeños sobre APR congelados; cero servicios de pago. **No se adopta:** las variantes probadas no mejoran conjuntamente precisión y recall frente a GOP al excluir hablantes. [Resultados, tiempos y decisión](CALIBRADOR-LIGERO-RESULTADOS.md).
 
-El [plan](../ROADMAP.md) reserva el clasificador entrenado para la iteración 2 y exige compararlo con GOP antes de adoptarlo. [AGENTS.md](../../AGENTS.md) requiere acuerdo para adelantar ese trabajo. La propuesta mantiene el MVP en inglés y anclas; no cambia la interfaz ni incorpora conversación libre.
+El [plan](../ROADMAP.md) reserva el clasificador entrenado para la iteración 2 y exige compararlo con GOP antes de adoptarlo. Ivan autorizó adelantar este experimento en el módulo de C; no modifica el plan general ni sustituye el acuerdo de integración A/B/C. Se mantiene el MVP en inglés y anclas.
 
 ## Experimento concreto propuesto
 

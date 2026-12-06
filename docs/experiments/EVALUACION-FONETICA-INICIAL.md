@@ -6,7 +6,7 @@
 
 El umbral global de GOP consigue precisión de 0,70 con una cobertura de errores demasiado baja. Cambiar el modelo sin cambiar la calibración no resuelve el problema. Calibrar umbrales **fijos por sonido** mejora el recall, pero sobreajusta con tan pocos hablantes. La opción más conservadora ensayada con XLSR alcanza **81,1 % de precisión y 5,7 % de recall en calibración**; al dejar fuera cada hablante obtiene **70,1 % y 5,2 %**. Es una base para continuar, no un resultado de alta cobertura ni evidencia de ausencia de sesgos.
 
-Para acelerar el MVP se conserva la ruta wav2vec2 → CTC/GOP y se prepara C-05 fuera de línea. No se entrena un clasificador de la iteración 2. Los umbrales por sonido son una exploración posterior al resultado global débil: deben revisarse en S01-P-01/S08-P-01 antes de sustituir el umbral global previsto por el plan. No se cambia el requisito ni se toca prueba para mejorar el resultado.
+Para acelerar el MVP se conserva la ruta wav2vec2 → CTC/GOP y se prepara C-05 fuera de línea. Este estudio inicial no entrenó un clasificador. El [experimento posterior autorizado](CALIBRADOR-LIGERO-RESULTADOS.md) sí lo hizo y no obtuvo una mejora suficiente para adoptarlo. Los umbrales por sonido son una exploración posterior al resultado global débil: deben revisarse en S01-P-01/S08-P-01 antes de sustituir el umbral global previsto por el plan. No se cambia el requisito ni se toca prueba para mejorar el resultado.
 
 ## Datos, particiones y permisos
 
@@ -14,7 +14,7 @@ L2-ARCTIC v5.0, habla leída y anotaciones manuales. Procedencia: [autores](http
 
 | Partición | Hablantes | Uso realizado |
 | --- | --- | --- |
-| Entrenamiento reservado | ASI, BWC, EBVS, HJK, HQTV, MBMPS, NCC, RRBI, SKA, THV, YBAA, YDCK | Ninguno; no hay clasificador entrenado |
+| Entrenamiento reservado | ASI, BWC, EBVS, HJK, HQTV, MBMPS, NCC, RRBI, SKA, THV, YBAA, YDCK | Ninguno en este estudio; usados después en el [calibrador ligero](CALIBRADOR-LIGERO-RESULTADOS.md) |
 | Validación | ABA, ERMS, HKK, LXC, PNV, SVBI | 150 grabaciones por hablante; calibración y análisis exploratorio |
 | Prueba reservada | NJS, TLV, TNI, TXHC, YKWK, ZHAA | No descargada ni inferida |
 
@@ -115,4 +115,4 @@ Otros 120 casos con voz y ruido a 0 dB se dejaron sin etiqueta de evaluabilidad:
 
 Próximos pasos para un MVP útil: cerrar las cinco anclas y la guía con B; medir validez con silencio, truncado, ruido, texto distinto y pronunciación incorrecta pero evaluable; comprobar G2P/alineación y la evidencia temporal de esas anclas; revisar el perfil preliminar; conectar mediante Audio/Evaluator sin modificar módulos ajenos. No procede publicar correcciones a partir de esta calibración sin esos pasos.
 
-Se preparó una [propuesta de anclas y guía](PROPUESTA-ANCLAS-Y-GUIA.md) para concretar la revisión. Para subir recall se propone un [calibrador ligero aprendido](PROPUESTA-CALIBRADOR-LIGERO.md): no se implementa mientras esté pendiente el acuerdo para adelantar ese trabajo de la iteración 2.
+Se preparó una [propuesta de anclas y guía](PROPUESTA-ANCLAS-Y-GUIA.md) para concretar la revisión. El [calibrador ligero propuesto](PROPUESTA-CALIBRADOR-LIGERO.md) fue posteriormente autorizado y entrenado: [resultados y límites](CALIBRADOR-LIGERO-RESULTADOS.md).

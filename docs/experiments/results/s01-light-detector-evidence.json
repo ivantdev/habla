@@ -1,0 +1,1560 @@
+{
+  "specs": [
+    "SPEC-01",
+    "SPEC-08"
+  ],
+  "date": "2026-12-05",
+  "decision": "Do not adopt: no variant both preserves excluded-voice precision >= .70 and improves GOP recall",
+  "authorization": "Explicit user permission for local small detector training, no paid APIs",
+  "data": {
+    "manifest_sha256": "ba7ab3431c3f829d0320f97b910ee5cf5cb3446f5ac363eb07334bebcd783dfa",
+    "manifest": {
+      "protocol_sha256": "410da40518630a6a87844a5d2e00d212d2c272842ed89d067e5c314d0a3e8123",
+      "dataset": {
+        "id": "chikingsley/l2-arctic-release-v5.0",
+        "revision": "cc02fd37197966e5de11ad737f7affd577c61992",
+        "upstream": "https://psi.engr.tamu.edu/l2-arctic-corpus/",
+        "license": "CC-BY-NC-4.0",
+        "subset": "scripted/manual annotation only"
+      },
+      "speaker_overlap": 0,
+      "speakers_downloaded": [
+        {
+          "speaker": "ASI",
+          "split": "train",
+          "l1": "Hindi",
+          "annotated_utterances": 150,
+          "archive_sha256": "302dc53af870acb8378c2c8205062fb7af1b3ad8ebc61826f87faf7d3dc4e8ff"
+        },
+        {
+          "speaker": "BWC",
+          "split": "train",
+          "l1": "Chinese",
+          "annotated_utterances": 150,
+          "archive_sha256": "d3b5f304647968babd69468c3fcf691eaac4fc4dd3a55c595ee9cb47cd8e5c2f"
+        },
+        {
+          "speaker": "EBVS",
+          "split": "train",
+          "l1": "Spanish",
+          "annotated_utterances": 150,
+          "archive_sha256": "12922bf6e2b5ecbda02aa128a37567e2c50633e091e66592e32a744419fe6301"
+        },
+        {
+          "speaker": "HJK",
+          "split": "train",
+          "l1": "Korean",
+          "annotated_utterances": 150,
+          "archive_sha256": "5d2a19f09a250d8ad0de903ff70b409531a64490f727134168e54391333b7ee4"
+        },
+        {
+          "speaker": "HQTV",
+          "split": "train",
+          "l1": "Vietnamese",
+          "annotated_utterances": 150,
+          "archive_sha256": "0ee16e0f024f4cf321bde2f526646b030704367c4dbb11514ac57f74a899984a"
+        },
+        {
+          "speaker": "MBMPS",
+          "split": "train",
+          "l1": "Spanish",
+          "annotated_utterances": 150,
+          "archive_sha256": "3aa442d3364cd8e6e65a71e489914ac16fe7b0b9045d1707297ff98f6d9197af"
+        },
+        {
+          "speaker": "NCC",
+          "split": "train",
+          "l1": "Chinese",
+          "annotated_utterances": 150,
+          "archive_sha256": "23432e0fa123b97f566a8bdf9bdbb6c4880c842c1dfba192829848415bc49170"
+        },
+        {
+          "speaker": "RRBI",
+          "split": "train",
+          "l1": "Hindi",
+          "annotated_utterances": 150,
+          "archive_sha256": "9660858d6100fcb30c34f2230f8044a26d9942693a4334f0b32908f312eaf2ab"
+        },
+        {
+          "speaker": "SKA",
+          "split": "train",
+          "l1": "Arabic",
+          "annotated_utterances": 150,
+          "archive_sha256": "e435e0feb9c55ddfd85b6beecc2051883c90d64c7dd66dced2deebfb53192929"
+        },
+        {
+          "speaker": "THV",
+          "split": "train",
+          "l1": "Vietnamese",
+          "annotated_utterances": 150,
+          "archive_sha256": "0446325ef61938834a9f8eb0086f19051317408ef469bd9ce0a44e7f8b7a6a38"
+        },
+        {
+          "speaker": "YBAA",
+          "split": "train",
+          "l1": "Arabic",
+          "annotated_utterances": 149,
+          "archive_sha256": "f5085f11bf39bafe89a4d01af76c883cd24b2fac923dd817592e1ef32e713091"
+        },
+        {
+          "speaker": "YDCK",
+          "split": "train",
+          "l1": "Korean",
+          "annotated_utterances": 150,
+          "archive_sha256": "314ce2580c30508096efb4fab9e287bbb4c7db9cd89bcae53d90afca60417ce3"
+        }
+      ],
+      "source_tree_sha256": "5158f3e72ae5b52e63667b54f893ed1b41f20ab31bb43d14dcd34b5596e68b0d",
+      "source_readme_sha256": "8ed0d2763fc1ad6c2c50566724e3098bedc6e5956071b5127bcaf843f9e55016"
+    },
+    "training_labels": {
+      "correct": 50603,
+      "substitution": 7267,
+      "deletion": 1738
+    },
+    "feature_report_sha256": "a9408f20cef62157a7955c425a268ea91f26316f6085ee1b1434bf5abdaafe82",
+    "utterances": 1799,
+    "opportunities": 59608,
+    "annotation_notes": [
+      {
+        "uid": "YDCK/arctic_a0209",
+        "reason": "Maximum timestamp in Textgrid changed from (3.554557823129252) to (3.6737414965986392)",
+        "handling": "read original phone labels; ignore unrelated tier outer bounds; no source edits"
+      },
+      {
+        "uid": "YDCK/arctic_a0272",
+        "reason": "Maximum timestamp in Textgrid changed from (2.223628117913832) to (3.6737414965986392)",
+        "handling": "read original phone labels; ignore unrelated tier outer bounds; no source edits"
+      }
+    ],
+    "failures": [],
+    "device": "cuda:1",
+    "models": {
+      "w2v2-base": {
+        "id": "facebook/wav2vec2-xlsr-53-espeak-cv-ft",
+        "revision": "2c733782da5604684829819a5eb744c193fe9398",
+        "inventory": "ipa",
+        "alias": {},
+        "license": "Apache-2.0"
+      },
+      "xeus": {
+        "id": "changelinglab/PhoneticXeus",
+        "revision": "ed64f14aeb0e903a80a825cf67a079aa8f93d3ac",
+        "inventory": "xeus",
+        "alias": {},
+        "license": "CC-BY-NC-SA-4.0"
+      }
+    },
+    "source_hashes": {
+      "extract_detector_training.py": "f5da6a4d8e39c9116f393f5b3dc6ccb9cd568d44517f69fab0f37fe185e3764d",
+      "phonetics.py": "f8a3ac9e6229491793778e88bfebf73b5c68e658b5fb595b1c11adc82b439b1e",
+      "xeus.py": "9f4224aed31bccc8aeb20723581e414a8820f71f8b93f5f206d09fefbcab4743",
+      "evaluate.py": "da3595fa31bf07e5f31b568bc8a2456088859dabdd04dd690b3ff0d1ea06a8be",
+      "web_demo.py": "aa9d5bdc739485f8f622aa3ca3924fb3cd9ba76f91ff9374e7c20f55c722475b"
+    },
+    "units_sha256": {
+      "w2v2-base": "373cc9a113050b4b66c29a60dacbae9d7d6784d240676eb98cd4d66fbacd40b6",
+      "xeus": "e1900f94ffb7afbcfcc2bcde4d6b12b76c9c6c90aee54e1fead789e1f6c06936"
+    }
+  },
+  "baseline": {
+    "source": "s01-initial-evidence.json, conservative base excluded validation speakers",
+    "TR": 227,
+    "FR": 97,
+    "FA": 4146,
+    "TA": 25287,
+    "precision": 0.7006172839506173,
+    "recall": 0.05190944431740224
+  },
+  "experiments": {
+    "detector-logistic-v2": {
+      "protocol": {
+        "id": "s01-local-light-detector-v1",
+        "authorization": "User explicitly approved local light detector training after time/cost clarification; zero paid services",
+        "status": "specified_before_classifier_fit_after_prior_exploratory_validation_studies",
+        "training": "12 reserved L2-ARCTIC training speakers, 1799 annotated utterances; no validation weights or human timestamps as features",
+        "validation": "Same six validation speakers, 900 utterances; outer leave-one-speaker-out chooses regularization and threshold on other five, weights always trained only on 12 training speakers",
+        "models_frozen": [
+          "w2v2-base",
+          "xeus"
+        ],
+        "classifier": "L2-regularized logistic regression, CPU, maximum 500 iterations, balanced class weights",
+        "regularization_C": [
+          0.01,
+          0.1,
+          1.0
+        ],
+        "features": "Expected/neighbor phones, grouped free alternatives and contrasts; acoustic GOP posterior/ratio, disagreement, CTC peak span and model interval gap; no human observed phone, human time, speaker, L1 or error label",
+        "feature_version": "gop-two-models-v1",
+        "target_precision": 0.7,
+        "minimum_detections": 20,
+        "minimum_detection_speakers": 3,
+        "desired_engineering_recall": 0.2,
+        "baseline": "Conservative single XLSR GOP: 227 TR, 97 FR, precision .7006, recall .0519 in excluded validation voices",
+        "adoption": "Improve recall at precision >= .70 in excluded validation voices; report support, intervals and limitations before demo adoption; no claim of diagnostic or pedagogical readiness",
+        "final_test": "Reserved, never downloaded or inferred",
+        "limitations": [
+          "Validation already observed in multiple studies, not independent final confirmation",
+          "Corpus deviations differ from RNF-06 comprehension labels",
+          "Pretraining exposure not fully audited",
+          "One voice per L1 in validation; no broad bias claims"
+        ]
+      },
+      "protocol_sha256": "95c6412ad16b8c930f915eb8ab0e412e752cb76b169eae6e746c2c04fed238f5",
+      "training_speakers": [
+        "ASI",
+        "BWC",
+        "EBVS",
+        "HJK",
+        "HQTV",
+        "MBMPS",
+        "NCC",
+        "RRBI",
+        "SKA",
+        "THV",
+        "YBAA",
+        "YDCK"
+      ],
+      "training_utterances": 1799,
+      "training_opportunities": 59608,
+      "training_excluded_invalid_acoustic": 0,
+      "feature_count": 2300,
+      "fit_times": {
+        "0.01": {
+          "seconds": 0.1894001139989996,
+          "iterations": [
+            31
+          ]
+        },
+        "0.1": {
+          "seconds": 0.23152439600016805,
+          "iterations": [
+            47
+          ]
+        },
+        "1.0": {
+          "seconds": 0.6072367950000626,
+          "iterations": [
+            126
+          ]
+        }
+      },
+      "selected_parameter": "0.1",
+      "threshold": 0.9437409702826925,
+      "in_sample": {
+        "detection": {
+          "TR": 395,
+          "FR": 169,
+          "FA": 3978,
+          "TA": 25215,
+          "precision": 0.700354609929078,
+          "recall": 0.09032700663160302,
+          "f1": 0.16001620417257445,
+          "diagnostic_precision": null,
+          "diagnostic_correct": 0,
+          "diagnostic_denominator": 0,
+          "goal_met": true
+        },
+        "bootstrap_95": {
+          "unit": "speaker",
+          "speakers": [
+            "ABA",
+            "ERMS",
+            "HKK",
+            "LXC",
+            "PNV",
+            "SVBI"
+          ],
+          "repeats": 2000,
+          "seed": 20261205,
+          "threshold_refitted_in_bootstrap": false,
+          "intervals": {
+            "precision": {
+              "low": 0.5809241112938989,
+              "high": 0.811081364829396,
+              "undefined_replicates": 0
+            },
+            "recall": {
+              "low": 0.07267527884947039,
+              "high": 0.11096316023080337,
+              "undefined_replicates": 0
+            }
+          }
+        },
+        "opportunities": 29757,
+        "evaluated_opportunities": 29757,
+        "errors_not_evaluated": 0
+      },
+      "held_out": {
+        "detection": {
+          "TR": 381,
+          "FR": 221,
+          "FA": 3992,
+          "TA": 25163,
+          "precision": 0.632890365448505,
+          "recall": 0.08712554310541962,
+          "f1": 0.15316582914572865,
+          "diagnostic_precision": null,
+          "diagnostic_correct": 0,
+          "diagnostic_denominator": 0,
+          "goal_met": false
+        },
+        "bootstrap_95": {
+          "unit": "speaker",
+          "speakers": [
+            "ABA",
+            "ERMS",
+            "HKK",
+            "LXC",
+            "PNV",
+            "SVBI"
+          ],
+          "repeats": 2000,
+          "seed": 20261205,
+          "threshold_refitted_in_bootstrap": false,
+          "intervals": {
+            "precision": {
+              "low": 0.5353535353535354,
+              "high": 0.767578125,
+              "undefined_replicates": 0
+            },
+            "recall": {
+              "low": 0.06256147944127484,
+              "high": 0.12407932011331445,
+              "undefined_replicates": 0
+            }
+          }
+        },
+        "opportunities": 29757,
+        "evaluated_opportunities": 29757,
+        "errors_not_evaluated": 0
+      },
+      "adoption_checks": {
+        "excluded_voice_precision_ge_70": false,
+        "excluded_voice_recall_beats_baseline": true,
+        "eligible_for_demo_adoption": false
+      },
+      "hardware": {
+        "device": "cpu",
+        "platform": "Linux-7.3.6-arch1-2-x86_64-with-glibc2.44",
+        "logical_cpu_count": 24,
+        "fit_threads": 4
+      },
+      "elapsed_seconds_fit_selection_and_reporting": 4.007036771999992,
+      "packages": {
+        "numpy": "2.5.5",
+        "scikit-learn": "1.9.1",
+        "joblib": "1.6.0"
+      },
+      "source_training_report_sha256": "a9408f20cef62157a7955c425a268ea91f26316f6085ee1b1434bf5abdaafe82",
+      "source_validation_hashes": {
+        "w2v2-base": {
+          "report.json": "12904fb2c8e81ff17fb7979935cbbbf026bd378ba9a22d432559198a18d634e7",
+          "units.jsonl": "f382dae438d2dcd4ce0d74a09738b059e5b741ee1b5a9c7eb63e56579f8baeb0",
+          "utterances.json": "655285b615e600e01011e879b0336fcf54431735745641761d5ac133d2b8e974"
+        },
+        "xeus": {
+          "report.json": "26b3c01391d68ddba63745b4018955174a36036291ca663a15bdf508496c371d",
+          "units.jsonl": "5cc7fd94efd6643bf8b1afea1f96eed573084bf82dd855cd15dfa08f8cd80a65",
+          "utterances.json": "bce65419dc54dd88e13046bff8ee3847dc3a267c1f3dbb6bddf988c690e97eeb"
+        }
+      },
+      "source_hashes": {
+        "detector.py": "223b5f730345f358c40dc9d639bc3b555ef786fe6c822aa53316004f778e00a6",
+        "train_detector.py": "db677bff3c91c802b8f1d956bc8afc2768bafb872f5d29b6704cd589ab6f3c6d",
+        "metrics.py": "ccda98bdf82e6abaf8ee771fd2e9c5237b7713088459725241976433b9c28ab0"
+      },
+      "weights_sha256": "ee4075b168d9f55b8196555874302c7a30d6b84bcb264f72a74899e957a7c777",
+      "models": {
+        "w2v2-base": {
+          "id": "facebook/wav2vec2-xlsr-53-espeak-cv-ft",
+          "revision": "2c733782da5604684829819a5eb744c193fe9398",
+          "inventory": "ipa",
+          "alias": {},
+          "license": "Apache-2.0"
+        },
+        "xeus": {
+          "id": "changelinglab/PhoneticXeus",
+          "revision": "ed64f14aeb0e903a80a825cf67a079aa8f93d3ac",
+          "inventory": "xeus",
+          "alias": {},
+          "license": "CC-BY-NC-SA-4.0"
+        }
+      },
+      "report_sha256": "1902d2937a6e3b0fec64cfa6454818294581fd0a65a91d91d3246bb93d9021b4",
+      "profile_sha256": "b150720b3734bd65ed3db6bbbad4bf111172eb503c8a4ac0ca5c86bdd4b04890",
+      "by_l1": {
+        "Arabic": {
+          "detection": {
+            "TR": 51,
+            "FR": 62,
+            "FA": 382,
+            "TA": 4440,
+            "precision": 0.45132743362831856,
+            "recall": 0.11778290993071594,
+            "f1": 0.18681318681318682,
+            "diagnostic_precision": null,
+            "diagnostic_correct": 0,
+            "diagnostic_denominator": 0,
+            "goal_met": false
+          },
+          "opportunities": 4935
+        },
+        "Chinese": {
+          "detection": {
+            "TR": 73,
+            "FR": 20,
+            "FA": 852,
+            "TA": 3995,
+            "precision": 0.7849462365591398,
+            "recall": 0.07891891891891892,
+            "f1": 0.14341846758349705,
+            "diagnostic_precision": null,
+            "diagnostic_correct": 0,
+            "diagnostic_denominator": 0,
+            "goal_met": true
+          },
+          "opportunities": 4940
+        },
+        "Hindi": {
+          "detection": {
+            "TR": 48,
+            "FR": 15,
+            "FA": 758,
+            "TA": 4098,
+            "precision": 0.7619047619047619,
+            "recall": 0.05955334987593052,
+            "f1": 0.11047180667433831,
+            "diagnostic_precision": null,
+            "diagnostic_correct": 0,
+            "diagnostic_denominator": 0,
+            "goal_met": true
+          },
+          "opportunities": 4919
+        },
+        "Korean": {
+          "detection": {
+            "TR": 76,
+            "FR": 70,
+            "FA": 345,
+            "TA": 4428,
+            "precision": 0.5205479452054794,
+            "recall": 0.18052256532066507,
+            "f1": 0.26807760141093473,
+            "diagnostic_precision": null,
+            "diagnostic_correct": 0,
+            "diagnostic_denominator": 0,
+            "goal_met": false
+          },
+          "opportunities": 4919
+        },
+        "Spanish": {
+          "detection": {
+            "TR": 92,
+            "FR": 49,
+            "FA": 819,
+            "TA": 4053,
+            "precision": 0.6524822695035462,
+            "recall": 0.10098792535675083,
+            "f1": 0.17490494296577946,
+            "diagnostic_precision": null,
+            "diagnostic_correct": 0,
+            "diagnostic_denominator": 0,
+            "goal_met": false
+          },
+          "opportunities": 5013
+        },
+        "Vietnamese": {
+          "detection": {
+            "TR": 41,
+            "FR": 5,
+            "FA": 836,
+            "TA": 4149,
+            "precision": 0.8913043478260869,
+            "recall": 0.046750285062713795,
+            "f1": 0.08884073672806067,
+            "diagnostic_precision": null,
+            "diagnostic_correct": 0,
+            "diagnostic_denominator": 0,
+            "goal_met": true
+          },
+          "opportunities": 5031
+        }
+      },
+      "folds": {
+        "ABA": {
+          "parameter": "0.1",
+          "threshold": 0.9128408732234629,
+          "calibration_speakers": [
+            "ERMS",
+            "HKK",
+            "LXC",
+            "PNV",
+            "SVBI"
+          ],
+          "calibration_counts": {
+            "TR": 566,
+            "FR": 242,
+            "FA": 3374,
+            "TA": 20640,
+            "precision": 0.7004950495049505,
+            "recall": 0.14365482233502538,
+            "f1": 0.2384161752316765,
+            "diagnostic_precision": null,
+            "diagnostic_correct": 0,
+            "diagnostic_denominator": 0,
+            "goal_met": true
+          }
+        },
+        "ERMS": {
+          "parameter": "0.1",
+          "threshold": 0.9338560271599656,
+          "calibration_speakers": [
+            "ABA",
+            "HKK",
+            "LXC",
+            "PNV",
+            "SVBI"
+          ],
+          "calibration_counts": {
+            "TR": 383,
+            "FR": 164,
+            "FA": 3079,
+            "TA": 21118,
+            "precision": 0.70018281535649,
+            "recall": 0.11062969381860197,
+            "f1": 0.19107009229234223,
+            "diagnostic_precision": null,
+            "diagnostic_correct": 0,
+            "diagnostic_denominator": 0,
+            "goal_met": true
+          }
+        },
+        "HKK": {
+          "parameter": "0.1",
+          "threshold": 0.9151314754585292,
+          "calibration_speakers": [
+            "ABA",
+            "ERMS",
+            "LXC",
+            "PNV",
+            "SVBI"
+          ],
+          "calibration_counts": {
+            "TR": 526,
+            "FR": 224,
+            "FA": 3426,
+            "TA": 20662,
+            "precision": 0.7013333333333334,
+            "recall": 0.13309716599190283,
+            "f1": 0.2237345810293492,
+            "diagnostic_precision": null,
+            "diagnostic_correct": 0,
+            "diagnostic_denominator": 0,
+            "goal_met": true
+          }
+        },
+        "LXC": {
+          "parameter": "0.01",
+          "threshold": 0.9377226690434175,
+          "calibration_speakers": [
+            "ABA",
+            "ERMS",
+            "HKK",
+            "PNV",
+            "SVBI"
+          ],
+          "calibration_counts": {
+            "TR": 190,
+            "FR": 81,
+            "FA": 3258,
+            "TA": 21288,
+            "precision": 0.7011070110701108,
+            "recall": 0.055104408352668215,
+            "f1": 0.10217800484001076,
+            "diagnostic_precision": null,
+            "diagnostic_correct": 0,
+            "diagnostic_denominator": 0,
+            "goal_met": true
+          }
+        },
+        "PNV": {
+          "parameter": "0.01",
+          "threshold": 0.9387668318195673,
+          "calibration_speakers": [
+            "ABA",
+            "ERMS",
+            "HKK",
+            "LXC",
+            "SVBI"
+          ],
+          "calibration_counts": {
+            "TR": 213,
+            "FR": 90,
+            "FA": 3283,
+            "TA": 21140,
+            "precision": 0.7029702970297029,
+            "recall": 0.06092677345537757,
+            "f1": 0.11213477230850223,
+            "diagnostic_precision": null,
+            "diagnostic_correct": 0,
+            "diagnostic_denominator": 0,
+            "goal_met": true
+          }
+        },
+        "SVBI": {
+          "parameter": "0.1",
+          "threshold": 0.9481797274529075,
+          "calibration_speakers": [
+            "ABA",
+            "ERMS",
+            "HKK",
+            "LXC",
+            "PNV"
+          ],
+          "calibration_counts": {
+            "TR": 319,
+            "FR": 136,
+            "FA": 3248,
+            "TA": 21135,
+            "precision": 0.701098901098901,
+            "recall": 0.08943089430894309,
+            "f1": 0.15862754848334162,
+            "diagnostic_precision": null,
+            "diagnostic_correct": 0,
+            "diagnostic_denominator": 0,
+            "goal_met": true
+          }
+        }
+      },
+      "serialized_reload_reproduces_validation_counts": true
+    },
+    "detector-hist-v2": {
+      "protocol": {
+        "id": "s01-local-light-detector-hist-v1",
+        "authorization": "Same explicit local light detector authorization; zero paid services",
+        "status": "Specified after logistic v1 failed excluded-speaker precision; validation is exploratory",
+        "family": "hist_gradient_boosting",
+        "training": "Same twelve fixed train speakers, 1799 utterances, frozen base/XEUS; no human times, observed labels, L1 or speaker as inputs",
+        "validation": "Same six validation speakers; outer leave-one-speaker-out chooses capacity and threshold on five; weights always train-only",
+        "models_frozen": [
+          "w2v2-base",
+          "xeus"
+        ],
+        "max_leaf_nodes": [
+          15,
+          31
+        ],
+        "max_iter": 150,
+        "learning_rate": 0.08,
+        "l2_regularization": 10.0,
+        "min_samples_leaf": 100,
+        "early_stopping": false,
+        "class_weight": "balanced",
+        "feature_version": "gop-two-models-v1",
+        "features": "Same acoustic features; dense phone/context/alternatives categorical encoding trained only on train speakers; omit redundant phone-interaction and contrast columns",
+        "target_precision": 0.7,
+        "minimum_detections": 20,
+        "minimum_detection_speakers": 3,
+        "desired_engineering_recall": 0.2,
+        "adoption": "Improve excluded-voice recall versus GOP while maintaining precision >= .70; report absolute counts/intervals; no pedagogical acceptance claim",
+        "final_test": "Untouched; not downloaded or inferred",
+        "limitations": [
+          "Repeated validation is exploratory",
+          "L2-ARCTIC errors differ from comprehension-impact RNF-06 labels",
+          "One validation voice per L1",
+          "No automatic guarantee on project anchors"
+        ]
+      },
+      "protocol_sha256": "6040c4e0dda7eb27f661a7286153dcb5a45f3badd2344bef8dfb8d683f7cb94d",
+      "training_speakers": [
+        "ASI",
+        "BWC",
+        "EBVS",
+        "HJK",
+        "HQTV",
+        "MBMPS",
+        "NCC",
+        "RRBI",
+        "SKA",
+        "THV",
+        "YBAA",
+        "YDCK"
+      ],
+      "training_utterances": 1799,
+      "training_opportunities": 59608,
+      "training_excluded_invalid_acoustic": 0,
+      "feature_count": 15,
+      "fit_times": {
+        "15": {
+          "seconds": 0.6772005870006979,
+          "iterations": 150
+        },
+        "31": {
+          "seconds": 0.7151448030017491,
+          "iterations": 150
+        }
+      },
+      "selected_parameter": "31",
+      "threshold": 0.9197544918472308,
+      "in_sample": {
+        "detection": {
+          "TR": 588,
+          "FR": 249,
+          "FA": 3785,
+          "TA": 25135,
+          "precision": 0.7025089605734767,
+          "recall": 0.13446146809970272,
+          "f1": 0.2257197696737044,
+          "diagnostic_precision": null,
+          "diagnostic_correct": 0,
+          "diagnostic_denominator": 0,
+          "goal_met": true
+        },
+        "bootstrap_95": {
+          "unit": "speaker",
+          "speakers": [
+            "ABA",
+            "ERMS",
+            "HKK",
+            "LXC",
+            "PNV",
+            "SVBI"
+          ],
+          "repeats": 2000,
+          "seed": 20261205,
+          "threshold_refitted_in_bootstrap": false,
+          "intervals": {
+            "precision": {
+              "low": 0.5851245210727969,
+              "high": 0.8010680907877169,
+              "undefined_replicates": 0
+            },
+            "recall": {
+              "low": 0.1052462682296596,
+              "high": 0.16755542895111553,
+              "undefined_replicates": 0
+            }
+          }
+        },
+        "opportunities": 29757,
+        "evaluated_opportunities": 29757,
+        "errors_not_evaluated": 0
+      },
+      "held_out": {
+        "detection": {
+          "TR": 588,
+          "FR": 316,
+          "FA": 3785,
+          "TA": 25068,
+          "precision": 0.6504424778761062,
+          "recall": 0.13446146809970272,
+          "f1": 0.2228538942581012,
+          "diagnostic_precision": null,
+          "diagnostic_correct": 0,
+          "diagnostic_denominator": 0,
+          "goal_met": false
+        },
+        "bootstrap_95": {
+          "unit": "speaker",
+          "speakers": [
+            "ABA",
+            "ERMS",
+            "HKK",
+            "LXC",
+            "PNV",
+            "SVBI"
+          ],
+          "repeats": 2000,
+          "seed": 20261205,
+          "threshold_refitted_in_bootstrap": false,
+          "intervals": {
+            "precision": {
+              "low": 0.5299196130470304,
+              "high": 0.7832817337461301,
+              "undefined_replicates": 0
+            },
+            "recall": {
+              "low": 0.09769058663790546,
+              "high": 0.18874360432063672,
+              "undefined_replicates": 0
+            }
+          }
+        },
+        "opportunities": 29757,
+        "evaluated_opportunities": 29757,
+        "errors_not_evaluated": 0
+      },
+      "adoption_checks": {
+        "excluded_voice_precision_ge_70": false,
+        "excluded_voice_recall_beats_baseline": true,
+        "eligible_for_demo_adoption": false
+      },
+      "hardware": {
+        "device": "cpu",
+        "platform": "Linux-7.3.6-arch1-2-x86_64-with-glibc2.44",
+        "logical_cpu_count": 24,
+        "fit_threads": 4
+      },
+      "elapsed_seconds_fit_selection_and_reporting": 3.5060831520022475,
+      "packages": {
+        "numpy": "2.5.5",
+        "scikit-learn": "1.9.1",
+        "joblib": "1.6.0"
+      },
+      "source_training_report_sha256": "a9408f20cef62157a7955c425a268ea91f26316f6085ee1b1434bf5abdaafe82",
+      "source_validation_hashes": {
+        "w2v2-base": {
+          "report.json": "12904fb2c8e81ff17fb7979935cbbbf026bd378ba9a22d432559198a18d634e7",
+          "units.jsonl": "f382dae438d2dcd4ce0d74a09738b059e5b741ee1b5a9c7eb63e56579f8baeb0",
+          "utterances.json": "655285b615e600e01011e879b0336fcf54431735745641761d5ac133d2b8e974"
+        },
+        "xeus": {
+          "report.json": "26b3c01391d68ddba63745b4018955174a36036291ca663a15bdf508496c371d",
+          "units.jsonl": "5cc7fd94efd6643bf8b1afea1f96eed573084bf82dd855cd15dfa08f8cd80a65",
+          "utterances.json": "bce65419dc54dd88e13046bff8ee3847dc3a267c1f3dbb6bddf988c690e97eeb"
+        }
+      },
+      "source_hashes": {
+        "detector.py": "223b5f730345f358c40dc9d639bc3b555ef786fe6c822aa53316004f778e00a6",
+        "train_detector.py": "db677bff3c91c802b8f1d956bc8afc2768bafb872f5d29b6704cd589ab6f3c6d",
+        "metrics.py": "ccda98bdf82e6abaf8ee771fd2e9c5237b7713088459725241976433b9c28ab0"
+      },
+      "weights_sha256": "dab237be195b5f28068fe92e7e850721bed7bdebd0fc05de73605d3ab88db468",
+      "models": {
+        "w2v2-base": {
+          "id": "facebook/wav2vec2-xlsr-53-espeak-cv-ft",
+          "revision": "2c733782da5604684829819a5eb744c193fe9398",
+          "inventory": "ipa",
+          "alias": {},
+          "license": "Apache-2.0"
+        },
+        "xeus": {
+          "id": "changelinglab/PhoneticXeus",
+          "revision": "ed64f14aeb0e903a80a825cf67a079aa8f93d3ac",
+          "inventory": "xeus",
+          "alias": {},
+          "license": "CC-BY-NC-SA-4.0"
+        }
+      },
+      "report_sha256": "df2cf7d477e05c204cf968040049b35901d6301e9908616b31f55e3341005cea",
+      "profile_sha256": "3e88621288f378ea38874dd78adb7e593442d9a0cf86f77deb796e973faac5ee",
+      "by_l1": {
+        "Arabic": {
+          "detection": {
+            "TR": 44,
+            "FR": 42,
+            "FA": 389,
+            "TA": 4460,
+            "precision": 0.5116279069767442,
+            "recall": 0.10161662817551963,
+            "f1": 0.16955684007707128,
+            "diagnostic_precision": null,
+            "diagnostic_correct": 0,
+            "diagnostic_denominator": 0,
+            "goal_met": false
+          },
+          "opportunities": 4935
+        },
+        "Chinese": {
+          "detection": {
+            "TR": 148,
+            "FR": 38,
+            "FA": 777,
+            "TA": 3977,
+            "precision": 0.7956989247311828,
+            "recall": 0.16,
+            "f1": 0.2664266426642664,
+            "diagnostic_precision": null,
+            "diagnostic_correct": 0,
+            "diagnostic_denominator": 0,
+            "goal_met": true
+          },
+          "opportunities": 4940
+        },
+        "Hindi": {
+          "detection": {
+            "TR": 62,
+            "FR": 15,
+            "FA": 744,
+            "TA": 4098,
+            "precision": 0.8051948051948052,
+            "recall": 0.07692307692307693,
+            "f1": 0.1404303510758777,
+            "diagnostic_precision": null,
+            "diagnostic_correct": 0,
+            "diagnostic_denominator": 0,
+            "goal_met": true
+          },
+          "opportunities": 4919
+        },
+        "Korean": {
+          "detection": {
+            "TR": 120,
+            "FR": 135,
+            "FA": 301,
+            "TA": 4363,
+            "precision": 0.47058823529411764,
+            "recall": 0.2850356294536817,
+            "f1": 0.35502958579881655,
+            "diagnostic_precision": null,
+            "diagnostic_correct": 0,
+            "diagnostic_denominator": 0,
+            "goal_met": false
+          },
+          "opportunities": 4919
+        },
+        "Spanish": {
+          "detection": {
+            "TR": 130,
+            "FR": 71,
+            "FA": 781,
+            "TA": 4031,
+            "precision": 0.6467661691542289,
+            "recall": 0.14270032930845225,
+            "f1": 0.23381294964028776,
+            "diagnostic_precision": null,
+            "diagnostic_correct": 0,
+            "diagnostic_denominator": 0,
+            "goal_met": false
+          },
+          "opportunities": 5013
+        },
+        "Vietnamese": {
+          "detection": {
+            "TR": 84,
+            "FR": 15,
+            "FA": 793,
+            "TA": 4139,
+            "precision": 0.8484848484848485,
+            "recall": 0.09578107183580388,
+            "f1": 0.1721311475409836,
+            "diagnostic_precision": null,
+            "diagnostic_correct": 0,
+            "diagnostic_denominator": 0,
+            "goal_met": true
+          },
+          "opportunities": 5031
+        }
+      },
+      "folds": {
+        "ABA": {
+          "parameter": "31",
+          "threshold": 0.9136589715666109,
+          "calibration_speakers": [
+            "ERMS",
+            "HKK",
+            "LXC",
+            "PNV",
+            "SVBI"
+          ],
+          "calibration_counts": {
+            "TR": 622,
+            "FR": 264,
+            "FA": 3318,
+            "TA": 20618,
+            "precision": 0.7020316027088036,
+            "recall": 0.15786802030456853,
+            "f1": 0.2577704102776627,
+            "diagnostic_precision": null,
+            "diagnostic_correct": 0,
+            "diagnostic_denominator": 0,
+            "goal_met": true
+          }
+        },
+        "ERMS": {
+          "parameter": "31",
+          "threshold": 0.9155208746805821,
+          "calibration_speakers": [
+            "ABA",
+            "HKK",
+            "LXC",
+            "PNV",
+            "SVBI"
+          ],
+          "calibration_counts": {
+            "TR": 512,
+            "FR": 219,
+            "FA": 2950,
+            "TA": 21063,
+            "precision": 0.7004103967168263,
+            "recall": 0.14789139225880993,
+            "f1": 0.24421655139518245,
+            "diagnostic_precision": null,
+            "diagnostic_correct": 0,
+            "diagnostic_denominator": 0,
+            "goal_met": true
+          }
+        },
+        "HKK": {
+          "parameter": "15",
+          "threshold": 0.8904981023796295,
+          "calibration_speakers": [
+            "ABA",
+            "ERMS",
+            "LXC",
+            "PNV",
+            "SVBI"
+          ],
+          "calibration_counts": {
+            "TR": 768,
+            "FR": 329,
+            "FA": 3184,
+            "TA": 20557,
+            "precision": 0.7000911577028259,
+            "recall": 0.19433198380566802,
+            "f1": 0.30421865715983365,
+            "diagnostic_precision": null,
+            "diagnostic_correct": 0,
+            "diagnostic_denominator": 0,
+            "goal_met": true
+          }
+        },
+        "LXC": {
+          "parameter": "31",
+          "threshold": 0.9277001345308,
+          "calibration_speakers": [
+            "ABA",
+            "ERMS",
+            "HKK",
+            "PNV",
+            "SVBI"
+          ],
+          "calibration_counts": {
+            "TR": 346,
+            "FR": 148,
+            "FA": 3102,
+            "TA": 21221,
+            "precision": 0.7004048582995951,
+            "recall": 0.10034802784222738,
+            "f1": 0.17554540842212074,
+            "diagnostic_precision": null,
+            "diagnostic_correct": 0,
+            "diagnostic_denominator": 0,
+            "goal_met": true
+          }
+        },
+        "PNV": {
+          "parameter": "31",
+          "threshold": 0.926517500485617,
+          "calibration_speakers": [
+            "ABA",
+            "ERMS",
+            "HKK",
+            "LXC",
+            "SVBI"
+          ],
+          "calibration_counts": {
+            "TR": 418,
+            "FR": 177,
+            "FA": 3078,
+            "TA": 21053,
+            "precision": 0.7025210084033613,
+            "recall": 0.11956521739130435,
+            "f1": 0.20435101442190173,
+            "diagnostic_precision": null,
+            "diagnostic_correct": 0,
+            "diagnostic_denominator": 0,
+            "goal_met": true
+          }
+        },
+        "SVBI": {
+          "parameter": "31",
+          "threshold": 0.9232214814764851,
+          "calibration_speakers": [
+            "ABA",
+            "ERMS",
+            "HKK",
+            "LXC",
+            "PNV"
+          ],
+          "calibration_counts": {
+            "TR": 470,
+            "FR": 201,
+            "FA": 3097,
+            "TA": 21070,
+            "precision": 0.7004470938897168,
+            "recall": 0.13176338659938325,
+            "f1": 0.22180273714016047,
+            "diagnostic_precision": null,
+            "diagnostic_correct": 0,
+            "diagnostic_denominator": 0,
+            "goal_met": true
+          }
+        }
+      },
+      "serialized_reload_reproduces_validation_counts": true
+    },
+    "detector-hist-p80-v2": {
+      "protocol": {
+        "id": "s01-local-light-detector-hist-v1-p80",
+        "authorization": "Same explicit local light detector authorization; zero paid services",
+        "status": "Specified after logistic v1 failed excluded-speaker precision; validation is exploratory",
+        "family": "hist_gradient_boosting",
+        "training": "Same twelve fixed train speakers, 1799 utterances, frozen base/XEUS; no human times, observed labels, L1 or speaker as inputs",
+        "validation": "Same six validation speakers; outer leave-one-speaker-out chooses capacity and threshold on five; weights always train-only",
+        "models_frozen": [
+          "w2v2-base",
+          "xeus"
+        ],
+        "max_leaf_nodes": [
+          15,
+          31
+        ],
+        "max_iter": 150,
+        "learning_rate": 0.08,
+        "l2_regularization": 10.0,
+        "min_samples_leaf": 100,
+        "early_stopping": false,
+        "class_weight": "balanced",
+        "feature_version": "gop-two-models-v1",
+        "features": "Same acoustic features; dense phone/context/alternatives categorical encoding trained only on train speakers; omit redundant phone-interaction and contrast columns",
+        "target_precision": 0.8,
+        "minimum_detections": 20,
+        "minimum_detection_speakers": 3,
+        "desired_engineering_recall": 0.2,
+        "adoption": "Improve excluded-voice recall versus GOP while maintaining precision >= .70; report absolute counts/intervals; no pedagogical acceptance claim",
+        "final_test": "Untouched; not downloaded or inferred",
+        "limitations": [
+          "Repeated validation is exploratory",
+          "L2-ARCTIC errors differ from comprehension-impact RNF-06 labels",
+          "One validation voice per L1",
+          "No automatic guarantee on project anchors"
+        ],
+        "tolerance_study": "Exploratory stricter threshold after observing p70; official detection goal remains .70"
+      },
+      "protocol_sha256": "6040c4e0dda7eb27f661a7286153dcb5a45f3badd2344bef8dfb8d683f7cb94d",
+      "training_speakers": [
+        "ASI",
+        "BWC",
+        "EBVS",
+        "HJK",
+        "HQTV",
+        "MBMPS",
+        "NCC",
+        "RRBI",
+        "SKA",
+        "THV",
+        "YBAA",
+        "YDCK"
+      ],
+      "training_utterances": 1799,
+      "training_opportunities": 59608,
+      "training_excluded_invalid_acoustic": 0,
+      "feature_count": 15,
+      "fit_times": {
+        "15": {
+          "seconds": 0.7535121190012433,
+          "iterations": 150
+        },
+        "31": {
+          "seconds": 0.738685402997362,
+          "iterations": 150
+        }
+      },
+      "selected_parameter": "31",
+      "threshold": 0.9538454729360563,
+      "in_sample": {
+        "detection": {
+          "TR": 194,
+          "FR": 48,
+          "FA": 4179,
+          "TA": 25336,
+          "precision": 0.8016528925619835,
+          "recall": 0.04436313743425566,
+          "f1": 0.08407367280606717,
+          "diagnostic_precision": null,
+          "diagnostic_correct": 0,
+          "diagnostic_denominator": 0,
+          "goal_met": true
+        },
+        "bootstrap_95": {
+          "unit": "speaker",
+          "speakers": [
+            "ABA",
+            "ERMS",
+            "HKK",
+            "LXC",
+            "PNV",
+            "SVBI"
+          ],
+          "repeats": 2000,
+          "seed": 20261205,
+          "threshold_refitted_in_bootstrap": false,
+          "intervals": {
+            "precision": {
+              "low": 0.7191011235955056,
+              "high": 0.8820960698689956,
+              "undefined_replicates": 0
+            },
+            "recall": {
+              "low": 0.03425970199864227,
+              "high": 0.0557035064358633,
+              "undefined_replicates": 0
+            }
+          }
+        },
+        "opportunities": 29757,
+        "evaluated_opportunities": 29757,
+        "errors_not_evaluated": 0
+      },
+      "held_out": {
+        "detection": {
+          "TR": 201,
+          "FR": 74,
+          "FA": 4172,
+          "TA": 25310,
+          "precision": 0.730909090909091,
+          "recall": 0.04596386919734736,
+          "f1": 0.08648881239242685,
+          "diagnostic_precision": null,
+          "diagnostic_correct": 0,
+          "diagnostic_denominator": 0,
+          "goal_met": true
+        },
+        "bootstrap_95": {
+          "unit": "speaker",
+          "speakers": [
+            "ABA",
+            "ERMS",
+            "HKK",
+            "LXC",
+            "PNV",
+            "SVBI"
+          ],
+          "repeats": 2000,
+          "seed": 20261205,
+          "threshold_refitted_in_bootstrap": false,
+          "intervals": {
+            "precision": {
+              "low": 0.661762876792508,
+              "high": 0.835189075630252,
+              "undefined_replicates": 0
+            },
+            "recall": {
+              "low": 0.028454154881850404,
+              "high": 0.07107355864811134,
+              "undefined_replicates": 0
+            }
+          }
+        },
+        "opportunities": 29757,
+        "evaluated_opportunities": 29757,
+        "errors_not_evaluated": 0
+      },
+      "adoption_checks": {
+        "excluded_voice_precision_ge_70": true,
+        "excluded_voice_recall_beats_baseline": false,
+        "eligible_for_demo_adoption": false
+      },
+      "hardware": {
+        "device": "cpu",
+        "platform": "Linux-7.3.6-arch1-2-x86_64-with-glibc2.44",
+        "logical_cpu_count": 24,
+        "fit_threads": 4
+      },
+      "elapsed_seconds_fit_selection_and_reporting": 3.54155824800182,
+      "packages": {
+        "numpy": "2.5.5",
+        "scikit-learn": "1.9.1",
+        "joblib": "1.6.0"
+      },
+      "source_training_report_sha256": "a9408f20cef62157a7955c425a268ea91f26316f6085ee1b1434bf5abdaafe82",
+      "source_validation_hashes": {
+        "w2v2-base": {
+          "report.json": "12904fb2c8e81ff17fb7979935cbbbf026bd378ba9a22d432559198a18d634e7",
+          "units.jsonl": "f382dae438d2dcd4ce0d74a09738b059e5b741ee1b5a9c7eb63e56579f8baeb0",
+          "utterances.json": "655285b615e600e01011e879b0336fcf54431735745641761d5ac133d2b8e974"
+        },
+        "xeus": {
+          "report.json": "26b3c01391d68ddba63745b4018955174a36036291ca663a15bdf508496c371d",
+          "units.jsonl": "5cc7fd94efd6643bf8b1afea1f96eed573084bf82dd855cd15dfa08f8cd80a65",
+          "utterances.json": "bce65419dc54dd88e13046bff8ee3847dc3a267c1f3dbb6bddf988c690e97eeb"
+        }
+      },
+      "source_hashes": {
+        "detector.py": "223b5f730345f358c40dc9d639bc3b555ef786fe6c822aa53316004f778e00a6",
+        "train_detector.py": "db677bff3c91c802b8f1d956bc8afc2768bafb872f5d29b6704cd589ab6f3c6d",
+        "metrics.py": "ccda98bdf82e6abaf8ee771fd2e9c5237b7713088459725241976433b9c28ab0"
+      },
+      "weights_sha256": "dab237be195b5f28068fe92e7e850721bed7bdebd0fc05de73605d3ab88db468",
+      "models": {
+        "w2v2-base": {
+          "id": "facebook/wav2vec2-xlsr-53-espeak-cv-ft",
+          "revision": "2c733782da5604684829819a5eb744c193fe9398",
+          "inventory": "ipa",
+          "alias": {},
+          "license": "Apache-2.0"
+        },
+        "xeus": {
+          "id": "changelinglab/PhoneticXeus",
+          "revision": "ed64f14aeb0e903a80a825cf67a079aa8f93d3ac",
+          "inventory": "xeus",
+          "alias": {},
+          "license": "CC-BY-NC-SA-4.0"
+        }
+      },
+      "report_sha256": "0e7f2f0dac5d6e415739a94cf0e95e80ffa24162e0cc543e024eea43cb8d372b",
+      "profile_sha256": "8dd3379b2f081b0fb11a387bfd2baec8c0a5dc1ed6ee450e16076d7176fdcc94",
+      "by_l1": {
+        "Arabic": {
+          "detection": {
+            "TR": 18,
+            "FR": 10,
+            "FA": 415,
+            "TA": 4492,
+            "precision": 0.6428571428571429,
+            "recall": 0.04157043879907621,
+            "f1": 0.07809110629067245,
+            "diagnostic_precision": null,
+            "diagnostic_correct": 0,
+            "diagnostic_denominator": 0,
+            "goal_met": false
+          },
+          "opportunities": 4935
+        },
+        "Chinese": {
+          "detection": {
+            "TR": 45,
+            "FR": 11,
+            "FA": 880,
+            "TA": 4004,
+            "precision": 0.8035714285714286,
+            "recall": 0.04864864864864865,
+            "f1": 0.09174311926605505,
+            "diagnostic_precision": null,
+            "diagnostic_correct": 0,
+            "diagnostic_denominator": 0,
+            "goal_met": true
+          },
+          "opportunities": 4940
+        },
+        "Hindi": {
+          "detection": {
+            "TR": 12,
+            "FR": 2,
+            "FA": 794,
+            "TA": 4111,
+            "precision": 0.8571428571428571,
+            "recall": 0.01488833746898263,
+            "f1": 0.02926829268292683,
+            "diagnostic_precision": null,
+            "diagnostic_correct": 0,
+            "diagnostic_denominator": 0,
+            "goal_met": true
+          },
+          "opportunities": 4919
+        },
+        "Korean": {
+          "detection": {
+            "TR": 48,
+            "FR": 28,
+            "FA": 373,
+            "TA": 4470,
+            "precision": 0.631578947368421,
+            "recall": 0.11401425178147269,
+            "f1": 0.193158953722334,
+            "diagnostic_precision": null,
+            "diagnostic_correct": 0,
+            "diagnostic_denominator": 0,
+            "goal_met": false
+          },
+          "opportunities": 4919
+        },
+        "Spanish": {
+          "detection": {
+            "TR": 52,
+            "FR": 21,
+            "FA": 859,
+            "TA": 4081,
+            "precision": 0.7123287671232876,
+            "recall": 0.0570801317233809,
+            "f1": 0.10569105691056911,
+            "diagnostic_precision": null,
+            "diagnostic_correct": 0,
+            "diagnostic_denominator": 0,
+            "goal_met": true
+          },
+          "opportunities": 5013
+        },
+        "Vietnamese": {
+          "detection": {
+            "TR": 26,
+            "FR": 2,
+            "FA": 851,
+            "TA": 4152,
+            "precision": 0.9285714285714286,
+            "recall": 0.029646522234891677,
+            "f1": 0.057458563535911604,
+            "diagnostic_precision": null,
+            "diagnostic_correct": 0,
+            "diagnostic_denominator": 0,
+            "goal_met": true
+          },
+          "opportunities": 5031
+        }
+      },
+      "folds": {
+        "ABA": {
+          "parameter": "31",
+          "threshold": 0.9481704861535524,
+          "calibration_speakers": [
+            "ERMS",
+            "HKK",
+            "LXC",
+            "PNV",
+            "SVBI"
+          ],
+          "calibration_counts": {
+            "TR": 241,
+            "FR": 60,
+            "FA": 3699,
+            "TA": 20822,
+            "precision": 0.8006644518272426,
+            "recall": 0.06116751269035533,
+            "f1": 0.11365244046215515,
+            "diagnostic_precision": null,
+            "diagnostic_correct": 0,
+            "diagnostic_denominator": 0,
+            "goal_met": true
+          }
+        },
+        "ERMS": {
+          "parameter": "31",
+          "threshold": 0.9465088979539711,
+          "calibration_speakers": [
+            "ABA",
+            "HKK",
+            "LXC",
+            "PNV",
+            "SVBI"
+          ],
+          "calibration_counts": {
+            "TR": 220,
+            "FR": 55,
+            "FA": 3242,
+            "TA": 21227,
+            "precision": 0.8,
+            "recall": 0.0635470826112074,
+            "f1": 0.11774150388011774,
+            "diagnostic_precision": null,
+            "diagnostic_correct": 0,
+            "diagnostic_denominator": 0,
+            "goal_met": true
+          }
+        },
+        "HKK": {
+          "parameter": "31",
+          "threshold": 0.9429696287308739,
+          "calibration_speakers": [
+            "ABA",
+            "ERMS",
+            "LXC",
+            "PNV",
+            "SVBI"
+          ],
+          "calibration_counts": {
+            "TR": 273,
+            "FR": 67,
+            "FA": 3679,
+            "TA": 20819,
+            "precision": 0.8029411764705883,
+            "recall": 0.06907894736842106,
+            "f1": 0.12721342031686858,
+            "diagnostic_precision": null,
+            "diagnostic_correct": 0,
+            "diagnostic_denominator": 0,
+            "goal_met": true
+          }
+        },
+        "LXC": {
+          "parameter": "31",
+          "threshold": 0.9567558760691756,
+          "calibration_speakers": [
+            "ABA",
+            "ERMS",
+            "HKK",
+            "PNV",
+            "SVBI"
+          ],
+          "calibration_counts": {
+            "TR": 112,
+            "FR": 28,
+            "FA": 3336,
+            "TA": 21341,
+            "precision": 0.8,
+            "recall": 0.03248259860788863,
+            "f1": 0.06243032329988852,
+            "diagnostic_precision": null,
+            "diagnostic_correct": 0,
+            "diagnostic_denominator": 0,
+            "goal_met": true
+          }
+        },
+        "PNV": {
+          "parameter": "15",
+          "threshold": 0.9539474382212721,
+          "calibration_speakers": [
+            "ABA",
+            "ERMS",
+            "HKK",
+            "LXC",
+            "SVBI"
+          ],
+          "calibration_counts": {
+            "TR": 117,
+            "FR": 29,
+            "FA": 3379,
+            "TA": 21201,
+            "precision": 0.8013698630136986,
+            "recall": 0.03346681922196797,
+            "f1": 0.0642504118616145,
+            "diagnostic_precision": null,
+            "diagnostic_correct": 0,
+            "diagnostic_denominator": 0,
+            "goal_met": true
+          }
+        },
+        "SVBI": {
+          "parameter": "15",
+          "threshold": 0.9518075360395332,
+          "calibration_speakers": [
+            "ABA",
+            "ERMS",
+            "HKK",
+            "LXC",
+            "PNV"
+          ],
+          "calibration_counts": {
+            "TR": 158,
+            "FR": 39,
+            "FA": 3409,
+            "TA": 21232,
+            "precision": 0.8020304568527918,
+            "recall": 0.04429492570787777,
+            "f1": 0.08395324123273114,
+            "diagnostic_precision": null,
+            "diagnostic_correct": 0,
+            "diagnostic_denominator": 0,
+            "goal_met": true
+          }
+        }
+      },
+      "serialized_reload_reproduces_validation_counts": true
+    }
+  },
+  "verification": {
+    "unit_tests": 62,
+    "compileall": true,
+    "serialized_models_reloaded": 3,
+    "output_counts_reproduced": true,
+    "test_speakers_downloaded_or_inferred": false
+  },
+  "limitations": [
+    "Same validation voices used in multiple successive studies; exploratory",
+    "One validation speaker per L1",
+    "Public deviation labels are not comprehension-impact pedagogical labels",
+    "No G2P-anchor error detection evaluation or product integration",
+    "No audit guaranteeing zero pretraining exposure"
+  ]
+}
