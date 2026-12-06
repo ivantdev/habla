@@ -125,3 +125,13 @@ Comprobar también la sintaxis del cliente:
 ```sh
 node --check spikes/phonetic-evaluation/web/app.js
 ```
+
+## Auditoría de tolerancias y configuración
+
+`audit_options.py` compara tres entradas (original, ganancia y recorte de extremos por energía) con CTC greedy y prefix beam sin LM de anchos 8/32 para cada modelo, sobre un audio local. Registra revisiones, hashes, entorno y logits; no cambia la demo ni calibra confianza. Su comparación candidata v3 expande africadas para comprobar diferencias de tokenización, conservando aparte la métrica v2 publicada.
+
+```sh
+HF_HOME=data/apr/hf-cache HF_HUB_OFFLINE=1 HF_HUB_DISABLE_TELEMETRY=1 data/apr/.venv/bin/python spikes/phonetic-evaluation/audit_options.py --audio habla-prueba-david-bought.webm --text 'David bought a very big bag for the trip.' --device cuda:1 --output data/apr/runs/ivan-david-options-replay
+```
+
+El archivo de voz se suministra localmente, está ignorado por Git y no se descarga. `--output` exige un directorio nuevo; se guardan allí informes, logits y las tres entradas PCM. Una lectura asumida correcta no aporta etiquetas humanas de precisión/recall. [Resultados, configuración recomendada y propuesta de tolerancias](../../docs/experiments/TOLERANCIAS-Y-SELECCION-APR.md).

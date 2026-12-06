@@ -63,3 +63,5 @@ Hipótesis para contrastar después, sin resultados todavía: admitir variantes 
 - Carga WAV: HTTP 200. Silencio: HTTP 200 con aviso de señal baja y sin hipótesis ni tabla. Audio corrupto: HTTP 400. Origen externo: HTTP 403. Sin errores JavaScript durante el recorrido y sin desbordamiento horizontal a 390 px; inspección visual de escritorio y resultado.
 
 **Pendiente:** el permiso y señal de micrófono físico del equipo de Ivan, revisión humana de pronunciación/tiempos, compatibilidad con otros navegadores y calidad pedagógica. Estas verificaciones técnicas no prueban que las señales del modelo sean errores reales ni sustituyen las [métricas de validación](EVALUACION-FONETICA-INICIAL.md).
+
+**Seguimiento:** [auditoría de tolerancias y selección provisional](TOLERANCIAS-Y-SELECCION-APR.md), con el archivo de micrófono entregado por Ivan, 27 condiciones de inferencia y una comparación candidata de africadas. No cambia la configuración ni la normalización v2 de esta demo.
