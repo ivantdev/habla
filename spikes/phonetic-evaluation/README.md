@@ -135,3 +135,21 @@ HF_HOME=data/apr/hf-cache HF_HUB_OFFLINE=1 HF_HUB_DISABLE_TELEMETRY=1 data/apr/.
 ```
 
 El archivo de voz se suministra localmente, está ignorado por Git y no se descarga. `--output` exige un directorio nuevo; se guardan allí informes, logits y las tres entradas PCM. Una lectura asumida correcta no aporta etiquetas humanas de precisión/recall. [Resultados, configuración recomendada y propuesta de tolerancias](../../docs/experiments/TOLERANCIAS-Y-SELECCION-APR.md).
+
+## Experimento del comité XEUS/base
+
+Con las salidas iniciales `gop-validation-v2` y `xeus-validation-v1` preparadas, sin GPU:
+
+```sh
+data/apr/.venv/bin/python spikes/phonetic-evaluation/evaluate_committee.py --output data/apr/runs/committee-replay
+```
+
+Compara motores individuales, la base conservadora y tres reglas de corroboración. Verifica audio, anotaciones y oportunidades; recalibra sin el hablante excluido en cada fold. Conserva errores no detectados al calcular recall y registra aparte abstenciones/cobertura. `--output` debe ser nuevo. Protocolos versionados en `committee_protocol.json` y `committee_protocol_v2.json`; perfiles, predicciones y reportes se guardan localmente.
+
+Para una grabación con el servidor local encendido:
+
+```sh
+data/apr/.venv/bin/python spikes/phonetic-evaluation/run_committee.py --audio habla-prueba-david-bought.webm --text 'David bought a very big bag for the trip.' --profile docs/experiments/results/s01-committee-experimental-profile.json --output data/apr/runs/committee-user-replay
+```
+
+El perfil requiere exactamente XEUS/base en las revisiones fijadas. La fusión verifica el mismo PCM y referencia; conserva candidatos, evidencia y cobertura, sin declarar diagnóstico de fonemas producidos. No modifica la demo ni integra el producto. [Resultados y decisión para el MVP](../../docs/experiments/COMITE-APR.md): las reglas de acuerdo obligatorio ensayadas no se recomiendan como detector principal.

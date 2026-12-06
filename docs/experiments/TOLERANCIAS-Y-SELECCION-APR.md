@@ -1,5 +1,7 @@
 # Selección provisional y tolerancias de pronunciación
 
+**Seguimiento:** el [experimento del comité XEUS/base](COMITE-APR.md) ya fue ejecutado. Sus reglas de acuerdo obligatorio no mejoraron suficientemente la detección frente a la base conservadora; distingue reconocimiento libre de detección calibrada y concreta la propuesta para el MVP.
+
 **Fecha:** 2026-12-05. **Responsable:** Ivan (C). **Estado:** investigación y auditoría experimental, sin cambiar el motor de producto ni la configuración de la demo. Aporta evidencia parcial para S01-CA-03/S01-CA-06 y S08-CA-01/S08-CA-07; no cierra esos criterios. Referencias: [demo](DEMO-PRONUNCIACION.md), [métricas](METRICS.md), [guía propuesta para B/C](PROPUESTA-ANCLAS-Y-GUIA.md).
 
 ## Decisión recomendada para llegar al MVP
