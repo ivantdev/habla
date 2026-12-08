@@ -1,12 +1,12 @@
 # ¡Habla!
 
-Proyecto de Sistemas Inteligentes para practicar conversación en inglés con un tutor de voz. Al terminar, el estudiante recibe un informe en español con observaciones de pronunciación, gramática y vocabulario sustentadas en la sesión.
+Proyecto de Sistemas Inteligentes para practicar conversación en inglés con un tutor de voz. Al terminar, el tutor repasa con el estudiante, por repetición, tres temas de gramática y vocabulario sacados de la conversación.
 
 ## Qué puedes probar
 
-La plataforma de la iteración 1 funciona en local con datos sintéticos. Elige nivel, tema y duración, simula una conversación de 5 o 10 minutos y completa las cinco frases ancla para ver el informe. Desde **Mis sesiones** puedes volver a los informes y escuchar las muestras disponibles. En **Comparar** puedes revisar dos sesiones compatibles por sonido. [Perfil C-09](docs/architecture/CONTRACTS.md#c-09-perfil-de-la-iteración-1)
+**MVP del producto ([D-21](docs/REQUIREMENTS.md#7-decisiones-y-parámetros-por-completar)).** Con los modelos locales (modo `real`), eliges tema, nivel y duración y conversas por voz con el tutor. Mientras hablas, la pantalla muestra los fonemas (IPA) que oye el reconocedor. Al cerrar cada turno, los compara palabra por palabra con los esperados. Es una ayuda para practicar, no una nota ni un diagnóstico validado. Al vencer el tiempo, el tutor se despide y pasa a la corrección. Repasa hasta tres temas («You said "he do homework". Repeat with me: he does homework.»), con dos intentos por tema y una pista si fallas. La práctica termina con un resumen, y el informe queda en el historial.
 
-La captura por micrófono y la integración de los modelos de voz y evaluación se abordarán con Nicolás e Ivan en G1/G2. [Plan por iteraciones](docs/ROADMAP.md)
+Sin GPU, el modo `fixture` (por defecto) recorre el mismo flujo con audio y modelos simulados.
 
 ## Componentes y conectores
 
@@ -15,8 +15,8 @@ La captura por micrófono y la integración de los modelos de voz y evaluación 
 Haz clic en el diagrama para ampliarlo.
 
 1. **Interfaz y proxy.** React muestra la práctica, el informe y el historial. Vite sirve la interfaz en el puerto `3000` y reenvía las solicitudes de `/api/v1` a FastAPI en el puerto `8000`.
-2. **HTTP y WebSocket.** Por HTTP, la interfaz consulta datos JSON y sube las muestras de las frases ancla. El navegador también pide los WAV de muestras y referencias por HTTP. El WebSocket lleva los eventos y el audio PCM de la conversación.
-3. **Orquestación e informe.** El orquestador controla el estado y el reloj de la práctica y coordina los adaptadores simulados de voz y evaluación. Entrega el borrador y su evidencia al validador y publica el informe tras limpiar el audio temporal.
+2. **HTTP y WebSocket.** Por HTTP, la interfaz consulta datos JSON. El WebSocket lleva los eventos (transcripción, fonética en vivo y estado de la corrección) y el audio PCM: el micrófono del estudiante a 16 kHz y la voz del tutor a 24 kHz.
+3. **Orquestación e informe.** El orquestador controla el estado y el reloj de la práctica: conversación, cierre y corrección. Coordina los adaptadores de voz, tutor, fonética y gramática, que son simulados (`habla/simulators.py`) o reales (`habla/adapters/`). Pasa el informe por la barrera de citas y lo publica tras limpiar el audio temporal. El diagrama aún muestra el flujo anterior con frases ancla.
 4. **Almacenamiento e historial.** SQLite guarda el estado de las sesiones, los informes y los metadatos de audio. El gestor de audio guarda las muestras disponibles en `data/audio/` por defecto. Si el equipo activa el corpus, el orquestador archiva una copia de la sesión antes de limpiar.
 
 [Correspondencia con el código](docs/architecture/ARCHITECTURE.md#correspondencia-con-el-código) · [Fuente editable en Mermaid](docs/architecture/COMPONENTS.mmd)
@@ -52,17 +52,46 @@ Abre otra terminal en la misma carpeta e inicia el frontend.
 npm run dev
 ```
 
-Abre la práctica en el navegador. La banda superior indica el modo de simulación y los botones generan los turnos y las muestras. La sonda de la API comprueba también el proxy de Vite.
+Abre la práctica en el navegador. En el modo `fixture`, la banda superior indica el modo de prueba y los botones generan los turnos y las repeticiones. La sonda de la API comprueba también el proxy de Vite.
 
 [Abrir la práctica](http://127.0.0.1:3000/practica) · [Ver mis sesiones](http://127.0.0.1:3000/sesiones) · [Comprobar la API](http://127.0.0.1:3000/api/v1/health)
 
+### Con los modelos locales (modo `real`)
+
+Requiere Linux, GPU NVIDIA y los modelos y entornos de `~/modelos-habla` (`HABLA_HOME`), fuera del repositorio. En este equipo (2× RTX 5060 Ti de 16 GB) todo cabe junto:
+
+| Pieza | Modelo | Dónde corre |
+| --- | --- | --- |
+| Tutor, análisis D-20 y comprobación de repeticiones | Gemma 4 31B Q4_K_M + MTP en `llama-server` (:8081) | Repartido en las dos GPU |
+| STT literal | Cohere Transcribe 2.0 nano (`VOZ_ASR=2b` para el modelo de 2B, donde quepa) | Servicio de voz (:8090), GPU 0 |
+| TTS | Libra-TTS 0.1.1, voz `nina` | Servicio de voz, GPU 1 |
+| Fonética en vivo | wav2vec2-xlsr-53-espeak-cv-ft y eSpeak NG (código de `spikes/phonetic-evaluation`) | Servicio de voz, GPU 0 |
+
+1. Arranca llama-server y el servicio de voz; el script espera a que respondan y muestra la VRAM. `servicios/servidores.sh voz` reinicia solo el servicio de voz y `servicios/servidores.sh stop` los apaga.
+
+   ```sh
+   servicios/servidores.sh
+   ```
+
+2. Arranca la API en modo real (en lugar del paso de la terminal 1) y la web como arriba:
+
+   ```sh
+   HABLA_MODE=real uv run --locked python -m uvicorn habla.app:app --host 127.0.0.1 --port 8000 --ws-max-size 8192
+   ```
+
+3. Abre la práctica y permite el micrófono. Usa auriculares si puedes: el micrófono no escucha mientras habla el tutor (semidúplex), y el turno termina tras 0,7 s de pausa.
+
+El servicio de voz (`servicios/voz/servicio.py`) corre en su propio entorno (`venv-voz`: torch 2.15 y la rama main de transformers) y la API lo llama por HTTP. Si no está instalado `espeak-ng`, usa la libespeak-ng que trae `piper-tts` para la IPA esperada. Para usar la de Ivan, instala el paquete del sistema (`sudo apt install espeak-ng`). Mediciones y versiones en [MVP-VOZ.md](docs/experiments/MVP-VOZ.md).
+
+Para probar el recorrido sin navegador (turnos sintetizados con Libra, reloj adelantado) o medir la latencia, con los servidores en marcha: `PYTHONPATH=. ~/modelos-habla/venv-voz/bin/python servicios/recorrido.py` (`--latencia 4` para 20 turnos).
+
 ### Simula un fallo
 
-Para simular el rechazo de tres muestras de una frase ancla, detén la API si está activa y arráncala en PowerShell con el escenario `anchor_invalid`. [Escenarios de demostración](docs/architecture/ADR-003-fixture-operation.md)
+Detén la API si está activa y arráncala con un escenario de demostración, por ejemplo `report_fail_once` (falla una vez el análisis de gramática y vocabulario). Escenarios disponibles: `asr_fail_once`, `tutor_fail_once`, `tts_fail_once`, `report_fail_once`, `report_unavailable` y `commit_fail_once`. [Escenarios de demostración](docs/architecture/ADR-003-fixture-operation.md)
 
 ```powershell
 $env:HABLA_MODE = "demo"
-$env:HABLA_DEMO_SCENARIO = "anchor_invalid"
+$env:HABLA_DEMO_SCENARIO = "report_fail_once"
 uv run --locked python -m uvicorn habla.app:app --host 127.0.0.1 --port 8000 --ws-max-size 8192
 ```
 

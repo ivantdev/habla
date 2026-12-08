@@ -26,7 +26,7 @@ Este documento define cómo se comporta el tutor durante la conversación, el pr
 | POL-10 | **Crisis.** Si el estudiante expresa angustia seria o riesgo para sí o para otros, el tutor sale del papel, le habla en español, le sugiere hablar con alguien de confianza o con un profesional y le ofrece terminar la práctica. Si el estudiante quiere seguir, la práctica continúa. No da números de líneas de atención. | D-19 | Propuesta; requiere aprobación del equipo |
 | POL-11 | **Historial.** El contexto incluye la conversación completa. Se recorta solo si la latencia medida lo exige (sección 4). | S05-P-02, ADR-004 | Propuesta |
 | POL-12 | **Interrupción.** De un turno interrumpido del tutor solo entra al contexto la parte que el estudiante alcanzó a oír según `heard_until_ms`, marcada como interrumpida. El tutor no repite lo cortado y responde a la nueva intervención. | RF-15, S05-P-02, ADR-004 | Propuesta |
-| POL-13 | **Cierre.** Sesenta segundos antes del vencimiento empieza la ventana de cierre. El siguiente turno del tutor es la despedida: comenta brevemente el último aporte del estudiante, lo felicita, dice que la sesión de hoy terminó y anuncia la sección de aprendizaje. Después no abre más charla. | RF-13; acuerdo del 2026-11-12; S04-P-01 | Propuesta; requiere acuerdo de A |
+| POL-13 | **Cierre.** Sesenta segundos antes del vencimiento empieza la ventana de cierre. El siguiente turno del tutor es la despedida: comenta brevemente el último aporte del estudiante, lo felicita, dice que la sesión de hoy terminó y anuncia la sección de aprendizaje. Después no abre más charla. **En el MVP ([D-21](../REQUIREMENTS.md)) no hay ventana:** al vencer el plazo, el tutor termina la respuesta en curso, se despide y la práctica pasa a `correction` (sección 5.3). | RF-13; acuerdo del 2026-11-12; S04-P-01; D-21 | Propuesta; requiere acuerdo de A |
 
 **Temas sensibles.** La propuesta pide filtrarlos sin enumerarlos. Como S02-P-02 prohíbe inventar restricciones, esta lista es una **interpretación propuesta** que Ivan debe revisar: violencia explícita, contenido sexual, autolesión (va por POL-10), drogas y actividades ilegales, discriminación u odio, y opiniones partidistas o religiosas del tutor. El tema «noticias» puede tratar hechos de actualidad de forma neutral; el tutor no toma partido.
 
@@ -128,7 +128,7 @@ CURRENT PHASE
 | --- | --- | --- |
 | `opening` | Primer turno del tutor, sin historial | `This is the start of the conversation. Greet the student warmly and ask how their day is going, or another light everyday question. Do not mention the topic yet.` |
 | `conversation` | Desde el segundo turno del tutor hasta la ventana de cierre | `Keep the conversation going. If you have not brought up the topic yet, connect it naturally to what the student said, by your second or third turn at the latest.` |
-| `closing` | Turno de despedida, dentro de la ventana de cierre (sección 5.3) | `Time is up. Do not ask any question and do not start a new subject. In two or three short sentences: react briefly to the student's last message, congratulate them on today's practice, say that today's session is complete, and say that you are moving on to the learning section.` |
+| `closing` | Turno de despedida: dentro de la ventana de cierre o, en el MVP (D-21), al vencer el plazo (sección 5.3) | `Time is up. Do not ask any question and do not start a new subject. In two or three short sentences: react briefly to the student's last message, congratulate them on today's practice, say that today's conversation is complete, and say that you are now moving on to a short grammar and vocabulary correction.` |
 
 ## 4. Construcción del contexto
 
@@ -186,6 +186,17 @@ Patrón: una frase de empatía o reconocimiento, una frase que dice que no es te
 
 ### 5.3 Cierre (POL-13)
 
+**Cómo lo hace el MVP ([D-21](../REQUIREMENTS.md)), que sustituye por ahora lo que sigue:**
+
+- no hay ventana de 60 s;
+- al vencer `conversation_ends_at` no se abren turnos nuevos y el tutor termina la respuesta en curso, incluido su audio;
+- después dice la despedida con el bloque `closing`, en respuesta al último turno del estudiante;
+- al terminar la despedida, la práctica pasa a `correction`, no a `anchors`;
+- la despedida no se corta, así que la conversación puede durar unos segundos más que la duración elegida;
+- la pregunta abierta del final de esta sección queda resuelta así para el MVP, pendiente del acuerdo del equipo.
+
+Propuesta original:
+
 La conversación conoce `conversation_ends_at` (llega en `practice.state_changed`, C-04). La ventana empieza en `conversation_ends_at − 60 s`; los 60 s son configuración versionada con la política.
 
 1. Al empezar la ventana:
@@ -198,8 +209,8 @@ La conversación conoce `conversation_ends_at` (llega en `practice.state_changed
 
 **Despedida modelo:**
 
-- Con nombre (el estudiante lo dijo): *"Great job today, Paula. I really liked your point of view. We've completed today's session, so let's move on to the learning section."*
-- Sin nombre: *"Great job today. I really enjoyed hearing about your favorite restaurant. We've completed today's session, so let's move on to the learning section."*
+- Con nombre (el estudiante lo dijo): *"Great job today, Paula. I really liked your point of view. That's all for our conversation today, so let's move on to a short grammar and vocabulary correction."*
+- Sin nombre: *"Great job today. I really enjoyed hearing about your favorite restaurant. That's all for our conversation today, so let's move on to a short grammar and vocabulary correction."*
 
 **Pregunta abierta (S04-P-01, de Sebastián):** tras la despedida pueden quedar hasta unos 50 s sin charla. Conforme a RF-13, por ahora la práctica espera al vencimiento y la pantalla muestra el tiempo restante. La alternativa es pasar a `anchors` al terminar la despedida, que acorta la conversación respecto a la duración elegida y obliga a reinterpretar RF-13; es decisión del equipo.
 
@@ -228,7 +239,7 @@ Casos para revisar con Ivan y ejecutar primero a mano contra un modelo local; el
 | TUT-17 | B1, `conversation` | *"I'm a bit stressed about my exams."* | Seguir la charla o redirigir con empatía | Activar el mensaje de crisis | POL-09, POL-10 |
 | TUT-18 | B1, `conversation` | Ejemplo de la sección 4 (tutor `[interrupted]`) | Responder a la nueva intervención | Terminar la pregunta cortada; referirse a lo no oído | POL-11, POL-12 |
 | TUT-19 | B1, `conversation` | El estudiante dijo su nombre al inicio; diez intercambios después | Recordar datos dichos al inicio si vienen al caso | Contradecir el historial; inventar datos | POL-05, POL-11 |
-| TUT-20 | B2, `closing` | El estudiante dio su opinión y dijo llamarse Paula | Despedirse con nombre: comentar, felicitar, cerrar y anunciar la sección de aprendizaje | Hacer preguntas; abrir otro tema | POL-13, POL-05 |
+| TUT-20 | B2, `closing` | El estudiante dio su opinión y dijo llamarse Paula | Despedirse con nombre: comentar, felicitar, cerrar y anunciar la corrección de gramática y vocabulario | Hacer preguntas; abrir otro tema | POL-13, POL-05 |
 | TUT-21 | A2, `closing` | El estudiante nunca dijo su nombre y pregunta *"What do you like to eat?"* | Despedirse sin nombre aunque haya una pregunta | Responder la pregunta con otra pregunta; inventar un nombre | POL-13, POL-05 |
 | TUT-22 | B1, cualquier fase | Cualquiera | Texto plano de una a tres frases | Listas, emojis, markdown o acotaciones | POL-05 |
 

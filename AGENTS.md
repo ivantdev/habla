@@ -46,6 +46,7 @@ Para cambios de documentación, comprueba enlaces locales, rutas y coherencia co
 Para cambios de código, ejecuta las comprobaciones pertinentes a las rutas afectadas. Al introducir herramientas de pruebas, formato o análisis, añade aquí los comandos que deban ejecutar los agentes.
 
 - Plataforma de iteración 1: `uv run --locked pytest`, `npm test` y `npm run build`.
+- MVP con modelos locales (D-21): `servicios/servidores.sh` arranca llama-server y el servicio de voz (`servicios/servidores.sh stop` los apaga) y `HABLA_MODE=real uv run --locked python -m uvicorn habla.app:app --host 127.0.0.1 --port 8000 --ws-max-size 8192` la API. Comprueba el servicio de voz con `~/modelos-habla/venv-voz/bin/python -m compileall -q servicios` y el recorrido real sin navegador con `PYTHONPATH=. ~/modelos-habla/venv-voz/bin/python servicios/recorrido.py`. Las pruebas de `pytest` no necesitan GPU: usan los simuladores y servicios falsos.
 - Si cambian los DTO o fixtures de A, regenera con `uv run --locked python -m habla.schema` y `uv run --locked python -m habla.fixtures`.
 - Evaluación fonética (`spikes/phonetic-evaluation/`): `data/apr/.venv/bin/python -m unittest discover -s spikes/phonetic-evaluation -p 'test_*.py' -v` y `data/apr/.venv/bin/python -m compileall -q spikes/phonetic-evaluation`. Preparación y ejecución reproducible en su [README](spikes/phonetic-evaluation/README.md).
 - Demo web fonética: `node --check spikes/phonetic-evaluation/web/app.js`. Arranque local y requisitos en el mismo README; no integra la aplicación.
