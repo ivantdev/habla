@@ -14,9 +14,16 @@ from .contracts import (
 
 
 TOPICS = 3
+# Presentación fija del tutor al empezar (D-21); después Gemma hace la primera pregunta.
+INTRO = [
+    "Hi! I'm your English practice partner.",
+    "This is a safe space to practice: there is no grade, and mistakes are welcome.",
+    "Just relax and speak as well as you can.",
+    "At the end of our conversation, we will review a few grammar and vocabulary points together.",
+    "Before we start, what's your name? Tell me a little about yourself.",
+]
 # Frase del tutor si el LLM no devuelve ninguna (respuesta vacía o solo emojis o markdown).
 FALLBACK = {
-    "opening": "Hi! I'm happy to practice with you. How are you today?",
     "conversation": "That's interesting. Can you tell me more?",
     "closing": "Thank you, today's conversation is complete. Now let's move on to a short grammar and "
                "vocabulary correction.",

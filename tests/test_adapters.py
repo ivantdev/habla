@@ -45,7 +45,7 @@ def test_tutor_prompt_phases_and_history():
     again = turn("And you?")
     cut = turn("Great to hear. So, tell me", speaker="tutor", status="interrupted")
     opening = messages(practice(), CATALOG, [], "opening")
-    assert len(opening) == 1 and "Greet the student warmly" in opening[0]["content"]
+    assert len(opening) == 1 and "Do not greet the student again" in opening[0]["content"]
     assert "casual restaurant" in opening[0]["content"]  # ficha de FICHAS.md
     closing = messages(practice(), CATALOG, [hello, student, again, cut, turn("", status="final")], "closing")
     assert [m["role"] for m in closing] == ["system", "assistant", "user", "assistant", "system"]

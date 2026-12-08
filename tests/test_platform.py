@@ -23,7 +23,7 @@ from habla.fixtures import CATALOG, FIXTURE_PATH, REFERENCES, fixture_text, tone
 from habla.identity import BASE_CONSENT_ID, seed_base_user
 from habla.orchestration import Clock
 from habla.schema import SCHEMA_PATH, schema_text
-from habla.correction import FALLBACK
+from habla.correction import FALLBACK, INTRO
 from habla.errors import PlatformError
 from habla.simulators import Simulators
 from habla.storage import PracticeStore, connect
@@ -136,9 +136,14 @@ def started(session, duration=300, opening=True):
         response = session.post(f"{path}/start", json={"state_version": 1})
         assert response.status_code == 200, response.text
         assert stream.get("practice.state_changed")["payload"]["status"] == "conversation"
-        if opening:  # el tutor abre la conversación
+        view = response.json()
+        assert view["conversation_ends_at"] is None  # el reloj espera a la presentación del tutor
+        if opening:  # el tutor se presenta, pregunta y entonces arranca el reloj
             stream.get("tutor.audio_ended")
-        yield response.json(), stream
+            changed = stream.get("practice.state_changed")["payload"]
+            assert changed["status"] == "conversation" and changed["conversation_ends_at"]
+            view = practice(session, view["id"])
+        yield view, stream
 
 
 def to_correction(session, clock, view, stream):
@@ -388,6 +393,86 @@ def test_correction_retry_repeats_the_whole_introduction(tmp_path, monkeypatch):
         assert repeat(stream)["topics"][0]["attempts"] == 1
 
 
+def test_tutor_introduces_itself_before_the_clock_starts(tmp_path):
+    with client(Settings(tmp_path), TestClock()) as session, started(session, opening=False) as (view, stream):
+        assert view["conversation_ends_at"] is None
+        opening = spoken_until_silence(stream)[-1]
+        assert opening == " ".join(INTRO) and opening.endswith("what's your name? Tell me a little about yourself.")
+        changed = stream.get("practice.state_changed")["payload"]
+        assert changed["conversation_ends_at"] == "2026-10-30T00:05:00Z"  # 300 s desde que terminó
+
+
+def speakers_until_silence(stream):
+    """Quién habló (un turno por id) hasta que termina el audio del tutor."""
+    order = {}
+    while True:
+        received = stream.socket.receive()
+        if "text" not in received:
+            continue
+        event = json.loads(received["text"])
+        if event["type"] == "transcript.updated":
+            order.setdefault(event["payload"]["id"], event["payload"]["speaker"])
+        if event["type"] in ("tutor.audio_ended", "practice.error"):
+            return list(order.values())
+
+
+def test_student_resumes_before_transcription_and_both_parts_join(tmp_path, monkeypatch):
+    original, heard = Simulators.asr, []
+
+    async def slow(self, pcm, retry):
+        heard.append(len(pcm))
+        if len(heard) == 1:
+            await asyncio.sleep(2)  # la primera transcripción no llega antes de que retome la palabra
+        return await original(self, pcm, retry)
+
+    monkeypatch.setattr(Simulators, "asr", slow)
+    with client(Settings(tmp_path), TestClock()) as session, started(session) as (view, stream):
+        stream.turn()  # graba 2 frames: el duplicado y el que llega tarde se descartan
+        time.sleep(0.2)
+        stream.turn()
+        assert speakers_until_silence(stream) == ["student", "tutor"]
+        assert heard == [2 * 640, 4 * 640]  # la continuación se transcribe junto con lo anterior
+
+
+def test_student_resumes_while_the_tutor_thinks(tmp_path, monkeypatch):
+    original, calls = Simulators.tutor, []
+
+    async def thinking(self, practice, catalog, turns, phase, retry):
+        calls.append(phase)
+        if phase == "conversation" and calls.count("conversation") == 1:
+            await asyncio.sleep(2)
+        async for sentence in original(self, practice, catalog, turns, phase, retry):
+            yield sentence
+
+    monkeypatch.setattr(Simulators, "tutor", thinking)
+    with client(Settings(tmp_path), TestClock()) as session, started(session) as (view, stream):
+        stream.turn()
+        time.sleep(0.2)
+        stream.turn()
+        assert speakers_until_silence(stream) == ["student", "student", "tutor"]
+        assert calls.count("conversation") == 2  # la primera respuesta se descartó
+
+
+def test_time_up_lets_the_student_finish_before_the_farewell(tmp_path):
+    clock = TestClock()
+    with client(Settings(tmp_path), clock) as session, started(session) as (view, stream):
+        speaking = stream.turn(end=False)  # el estudiante sigue hablando cuando vence el plazo
+        time.sleep(0.1)
+        clock.value += view["duration_seconds"]
+        assert practice(session, view["id"])["status"] == "conversation"
+        stream.turn(end=False)  # tras el plazo no se abre otro turno
+        stream.send("student.turn_ended", {"turn_id": speaking, "last_chunk_seq": 2})
+        said = []
+        while not said or said[-1][0] != "tutor":
+            event = stream.get("transcript.updated")["payload"]
+            if event["status"] == "final" or event["speaker"] == "tutor":
+                said.append((event["speaker"], event["id"], event["text"]))
+        assert said[0][:2] == ("student", speaking)  # su idea se transcribe y cuenta
+        assert [speaker for speaker, *_ in said] == ["student", "tutor"]
+        stream.get("tutor.audio_ended")
+        assert stream.get("practice.state_changed")["payload"]["status"] == "correction"
+
+
 def test_interruption_records_only_ordered_frames(tmp_path):
     with client(Settings(tmp_path), TestClock()) as session, started(session) as (view, stream):
         stream.turn()
@@ -408,9 +493,9 @@ def test_interruption_records_only_ordered_frames(tmp_path):
 @pytest.mark.parametrize("stage", ["asr", "tutor", "tts"])
 def test_voice_failure_manual_retry_keeps_deadline(tmp_path, stage):
     config = Settings(tmp_path, mode="demo", scenario=f"{stage}_fail_once")
-    with client(config, TestClock()) as session, started(session, opening=stage == "asr") as (view, stream):
-        if stage == "asr":
-            stream.turn()  # la apertura del tutor no usa ASR
+    with client(config, TestClock()) as session, started(session, opening=stage != "tts") as (view, stream):
+        if stage != "tts":
+            stream.turn()  # la apertura (presentación fija) no usa ASR ni el LLM
         error = stream.get("practice.error")["payload"]
         assert error["code"] == f"{stage.upper()}_UNAVAILABLE" and error["retryable"]
         failed = wait_for(session, view["id"], "recoverable_error")
@@ -420,8 +505,13 @@ def test_voice_failure_manual_retry_keeps_deadline(tmp_path, stage):
         assert response.json()["id"] == error["operation_id"]
         assert session.post(f"practices/{view['id']}/retry", json=command).json()["error"]["code"] == "STATE_CONFLICT"
         stream.get("tutor.audio_ended")
+        if stage == "tts":  # falló la apertura: el reloj arranca cuando por fin termina
+            assert stream.get("practice.state_changed")["payload"]["conversation_ends_at"]
         resumed = wait_for(session, view["id"], "conversation")
-        assert resumed["conversation_ends_at"] == view["conversation_ends_at"]
+        if stage != "tts":
+            assert resumed["conversation_ends_at"] == view["conversation_ends_at"]
+        else:
+            assert view["conversation_ends_at"] is None and resumed["conversation_ends_at"]
 
 
 @pytest.mark.parametrize("scenario,outcome", [

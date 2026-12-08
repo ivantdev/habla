@@ -29,6 +29,7 @@ from habla.orchestration import Clock
 ORIGIN = "http://127.0.0.1:3000"
 VOZ = "http://127.0.0.1:8090"
 FRASES = [
+    "Hi! My name is Nico and I study software engineering.",  # responde a la presentación del tutor
     "Yesterday he go to the market and buy many apple.",
     "She don't like vegetables because they is bitter.",
     "I have twenty years and I am agree with you.",
@@ -162,13 +163,18 @@ def run(data: Path, turns: list[bytes], rounds: int):
             st.get("tutor.audio_started")
             print(f"apertura: primer audio en {(time.monotonic() - t) * 1000:.0f} ms")
             st.get("tutor.audio_ended")
-            lat = np.array(conversation(st, turns * rounds if rounds else turns[:4]))
+            ends = st.get("practice.state_changed")["payload"]["conversation_ends_at"]
+            print(f"apertura: {st.tutor_said()}\nel reloj arranca tras la apertura: termina {ends}")
+            lat = np.array(conversation(st, turns * rounds if rounds else turns[:5]))
             print("latencia", json.dumps({"n": len(lat), "p50": round(float(np.percentile(lat, 50))),
                                           "p95": round(float(np.percentile(lat, 95))), "min": round(float(lat.min())),
                                           "max": round(float(lat.max())), "ms": [round(x) for x in lat]}))
             partials = [p for _, k, p in st.log if k == "phonetics.partial"]
             words = [p for _, k, p in st.log if k == "phonetics.turn"]
             print(f"fonética: {len(partials)} parciales y {len(words)} por turno")
+            tutor = [p["text"] for _, k, p in st.log if k == "transcript.updated" and p["speaker"] == "tutor"
+                     and p["status"] == "final"]
+            print(f"respuesta a la presentación: {tutor[1] if len(tutor) > 1 else None}")
             if not rounds:
                 correction(s, st, clock, view["id"])
                 print("audio restante tras el informe:", list((data / "audio").iterdir()))

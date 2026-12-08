@@ -6,6 +6,7 @@ from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import timedelta
 import logging
+import math
 import sqlite3
 import time
 from uuid import UUID, uuid4
@@ -30,6 +31,7 @@ Work = Callable[[bool, int], Awaitable[None]]
 PARTIAL_FRAMES = 40  # IPA en vivo cada 0,8 s de voz
 LEAD_SECONDS = 0.2  # audio del tutor enviado por delante del reloj de reproducción
 CORRECTION_SECONDS = 240  # tope de audio del estudiante en la corrección
+CLOSING_GRACE_SECONDS = 20  # al vencer el plazo, el estudiante puede terminar la idea que está diciendo
 
 
 class Clock:
@@ -45,6 +47,9 @@ class Capture:
     last_sequence: int = -1
     frames: int = 0
     partial: asyncio.Task | None = None
+    prefix: bytes = b""  # voz de un turno anterior sin transcribir al que este da continuación
+    transcribed: bool = False
+    phonetics: asyncio.Task | None = None
 
 
 @dataclass
@@ -74,6 +79,7 @@ class Run:
     channel: Channel | None = None
     deadline: float | None = None
     capture: Capture | None = None
+    reply: Capture | None = None  # turno al que responde el trabajo en curso (para retomar la palabra)
     generation: Generation | None = None
     incident: Incident | None = None
     task: asyncio.Task | None = None
@@ -184,14 +190,20 @@ class Orchestrator:
         run = self._run(practice_id, version)
         if run.view.status != Status.READY or run.channel is None or run.channel.closed:
             raise state_conflict()
-        now = self.clock.wall()
-        run.deadline = self.clock.monotonic() + run.view.duration_seconds
-        view = self._move(
-            run, Status.CONVERSATION, conversation_started_at=now,
-            conversation_ends_at=now + timedelta(seconds=run.view.duration_seconds),
-        )
-        self._launch(run, lambda retry, version: self._respond(run, "opening", retry, version))
+        run.deadline = math.inf  # el reloj arranca cuando termina la presentación del tutor (D-21)
+        view = self._move(run, Status.CONVERSATION, conversation_started_at=self.clock.wall())
+        self._launch(run, lambda retry, version: self._respond(
+            run, "opening", retry, version, after=lambda: self._start_clock(run),
+        ))
         return view
+
+    def _start_clock(self, run: Run) -> None:
+        if self.live is not run or run.view.status != Status.CONVERSATION or run.deadline != math.inf:
+            return
+        run.deadline = self.clock.monotonic() + run.view.duration_seconds
+        self._move(run, Status.CONVERSATION, conversation_ends_at=self.clock.wall() + timedelta(
+            seconds=run.view.duration_seconds,
+        ))
 
     def cancel(self, practice_id: str, version: int) -> Operation:
         run = self._run(practice_id, version)
@@ -241,12 +253,18 @@ class Orchestrator:
     # ---- Cierre por tiempo y corrección guiada (D-21) ----
 
     def _begin_closing(self, run: Run) -> None:
-        run.closing = True
-        run.capture = None
+        run.closing = True  # no se abren turnos nuevos; el que está en curso puede terminar
         self._background(self._closing(run))
 
     async def _closing(self, run: Run) -> None:
-        """Deja terminar la respuesta en curso (ASR, tutor y su audio) y luego el tutor se despide."""
+        """Nada se corta: deja terminar el turno del estudiante (con un tope), la respuesta en curso del tutor
+        (ASR, tutor y su audio) y luego el tutor se despide respondiendo a lo último que se dijo."""
+        grace = self.clock.monotonic() + CLOSING_GRACE_SECONDS
+        while run.capture is not None and self.live is run and self.clock.monotonic() < grace:
+            await asyncio.sleep(0.05)
+        if run.capture is not None:  # habló sin pausa más allá del tope
+            self._notify(run, "student.turn_discarded", {"turn_id": run.capture.turn_id})
+            run.capture = None
         while pending := [
             task for task in (run.task, run.generation.task if run.generation else None) if task and not task.done()
         ]:
@@ -500,15 +518,18 @@ class Orchestrator:
         run = self.live
         if run is None or run.channel is not channel:
             return None
-        if run.view.status == Status.CONVERSATION and not run.closing:
-            return run
+        if run.view.status == Status.CONVERSATION and (not run.closing or run.capture is not None):
+            return run  # tras el plazo solo se completa el turno que ya estaba en curso
         if run.view.status == Status.CORRECTION and run.correction and run.correction.active is not None:
             return run
         return None
 
     def speech_start(self, channel: Channel, command: SpeechStart) -> None:
         run = self._listening(channel)
-        if run is None or run.capture is not None or (run.task and not run.task.done()):
+        if run is None or run.capture is not None or run.deadline == math.inf:
+            return  # durante la presentación del tutor no se toma la palabra
+        busy = run.task is not None and not run.task.done()
+        if busy and (run.reply is None or run.view.status != Status.CONVERSATION):
             return
         try:
             turn_id = str(UUID(command.turn_id))
@@ -518,12 +539,23 @@ class Orchestrator:
             return
         if self.records.has_turn(run.view.id, command.turn_id):
             return
+        capture = Capture(command.turn_id, self._elapsed(run))
+        if busy:  # el estudiante retoma la palabra mientras el tutor prepara su respuesta
+            previous = run.reply
+            self._cancel_job(run)
+            run.reply = None
+            if previous.phonetics:
+                previous.phonetics.cancel()
+            if not previous.transcribed and previous.recording:
+                capture.prefix = previous.prefix + previous.recording.path.read_bytes()
+                capture.start_ms = previous.start_ms
+            logger.info("student_resumed id=%s transcribed=%s", run.view.id, previous.transcribed)
         if run.generation:
             if run.view.status == Status.CORRECTION:
                 return  # la frase modelo no se interrumpe
             same_generation = command.interrupted_generation_id == run.generation.id
             self._stop_tutor(run, (command.heard_until_ms or 0) if same_generation else 0)
-        run.capture = Capture(command.turn_id, self._elapsed(run))
+        run.capture = capture
 
     def receive_audio(self, channel: Channel, data: bytes) -> None:
         run = self._listening(channel)
@@ -588,7 +620,7 @@ class Orchestrator:
         async def answer(retry: bool, version: int) -> None:
             nonlocal transcript
             if transcript is None:
-                pcm = capture.recording.path.read_bytes()
+                pcm = capture.prefix + capture.recording.path.read_bytes()
                 result = await self.adapters.asr(pcm, retry)
                 self.tick()
                 if not self._is_current(run, version):
@@ -596,7 +628,9 @@ class Orchestrator:
                 if result["text"]:
                     self._turn(run, capture.turn_id, "student", result["text"], "final", capture.recording,
                                capture.start_ms, end_ms)
-                    self._background(self._turn_phonetics(run, capture.turn_id, pcm, result["words"]))
+                    capture.phonetics = self._background(
+                        self._turn_phonetics(run, capture.turn_id, pcm, result["words"]))
+                capture.transcribed = True
                 transcript = result
             if not transcript["text"]:
                 self._notify(run, "student.turn_discarded", {"turn_id": capture.turn_id})
@@ -605,9 +639,12 @@ class Orchestrator:
                 return  # la despedida responde a este turno
             await self._respond(run, "conversation", retry, version, started=start)
 
+        run.reply = capture
         self._launch(run, answer)
 
     def _elapsed(self, run: Run) -> int:
+        if run.deadline == math.inf:
+            return 0
         return min(run.view.duration_seconds * 1000, max(0, int(
             (self.clock.monotonic() - (run.deadline - run.view.duration_seconds)) * 1000,
         )))
@@ -635,6 +672,10 @@ class Orchestrator:
         turns = self.records.turns(run.view.id)
 
         async def segments() -> AsyncIterator[tuple[str, bool]]:
+            if phase == "opening":  # presentación fija que termina preguntando el nombre: no hace falta el LLM
+                for sentence in guide.INTRO:
+                    yield sentence, False
+                return
             said = False
             async for sentence in self.adapters.tutor(run.view, run.catalog, turns, phase, retry):
                 said = True
