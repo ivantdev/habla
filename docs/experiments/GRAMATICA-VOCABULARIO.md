@@ -204,6 +204,7 @@ Por eso **las cifras obtenidas con S&I no van en este repositorio**. Están en u
 3. Medir A con sesiones reales del corpus del equipo (D-16) y de extremo a extremo (analizador sobre la transcripción de Whisper).
 4. Ivan prueba si se puede cambiar el ASR por uno más literal (por ejemplo CTC). Si no se puede, se declara en el informe que los errores morfológicos pequeños pueden no detectarse. El problema está en el ASR, no en el analizador.
 5. Prompt v2: citas más cortas y criterio de RNF-06 ya acordado.
+6. **Pendiente (2026-12-07): los LLM son poco estrictos frente a Cambridge.** Gemma deja sin señalar buena parte de las correcciones de S&I, incluso las que Qwen etiquetó como errores claros (`e`). Una vez acordado el criterio de RNF-06, hay que decidir si se ajusta el prompt para que sea más estricto y comprobar que no suba el ruido en las variaciones aceptables (`a`).
 
 ## 7. Replicación
 
