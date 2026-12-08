@@ -1,0 +1,40 @@
+"""Comprueba referencias y segmentación sin cargar modelos ni utilizar GPU."""
+
+import unittest
+from unittest.mock import Mock, patch
+
+import numpy as np
+
+from servicio import comparar_palabras, referencias_contextuales
+
+
+class ContextTest(unittest.TestCase):
+    def test_context_preserves_word_ownership(self):
+        with patch("servicio.referencia_espeak", return_value="aɪ h|æ|v ə ɹ|ɛ|d æ|p|əl\n"):
+            result = referencias_contextuales(["i", "have", "a", "red", "apple"],
+                                              ["aɪ", "hæv", "eɪ", "ɹɛd", "æpəl"])
+        self.assertEqual(result, ["aɪ", "hæv", "ə", "ɹɛd", "æpəl"])
+
+    def test_merged_words_and_misaligned_groups_reject_context(self):
+        with patch("servicio.referencia_espeak", return_value="aɪ|ɐ|m t|w|ɛ|n|t|i\n"):
+            self.assertIsNone(referencias_contextuales(["i", "am", "twenty"], ["aɪ", "æm", "twɛnti"]))
+        with patch("servicio.referencia_espeak", return_value="k|æ|t aɪ\n"):
+            self.assertIsNone(referencias_contextuales(["i", "cat"], ["aɪ", "kæt"]))
+
+    def test_one_audio_inference_preserves_words_and_native_ipa(self):
+        model = Mock()
+        model.fon_vocab = {"<pad>": 0, "b": 1, "ɔ": 2, "t": 3}
+        model.fon_blank = 0
+        model.logits.return_value = np.eye(4)[[1, 2, 3]]
+        with patch("servicio.ipa_esperada", return_value=("bɑːt", ["B", "AA", "T"])), \
+                patch("servicio.referencias_contextuales", return_value=["bɑːt"]):
+            result = comparar_palabras(model, np.zeros(1600), [{"text": "bought.", "start": 0, "end": .06}])
+        model.logits.assert_called_once()
+        self.assertEqual(result[0]["word"], "bought.")
+        self.assertEqual(result[0]["heard"], "bɔt")
+        self.assertEqual(result[0]["differences"], 0)
+        self.assertEqual(result[0]["reference_source"], "cmudict-1.1.3")
+
+
+if __name__ == "__main__":
+    unittest.main()

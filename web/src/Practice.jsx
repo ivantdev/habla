@@ -6,6 +6,7 @@ import { conforms } from "./contract.js";
 import { FixtureStream } from "./fixture-stream.js";
 import { Microphone, THINK_OPTIONS } from "./microphone.js";
 import { AppLayout, TopicIcon, topicDetails } from "./ui.jsx";
+import PhoneticsPanel from "./PhoneticsPanel.jsx";
 
 const micLabels = {
   off: "Un momento…",
@@ -42,27 +43,6 @@ function RemainingTime({ endsAt, total, onEnd }) {
 
 function Ipa({ value }) {
   return value ? <span className="ipa" lang="und">/{value}/</span> : <span className="muted">—</span>;
-}
-
-// Lo que oye el reconocedor fonético (D-21). No es una nota ni un diagnóstico validado.
-function PhoneticsPanel({ words }) {
-  return (
-    <section className="phonetics" aria-labelledby="phonetics-title">
-      <h2 id="phonetics-title">Lo que oye el reconocedor</h2>
-      <p className="muted">Fonemas (IPA) de tu último turno, palabra por palabra. Es una ayuda para practicar, no una nota ni un diagnóstico.</p>
-      {words?.length > 0 ? (
-        <ul className="ipa-words" aria-label="Fonemas por palabra del último turno">
-          {words.map((word, index) => (
-            <li key={index} className={word.differences ? "differs" : undefined}>
-              <strong lang="en">{word.word}</strong>
-              <span>Oído <Ipa value={word.heard} /></span>
-              {word.expected && <span>Esperado <Ipa value={word.expected} /></span>}
-            </li>
-          ))}
-        </ul>
-      ) : <p className="muted ipa-empty">Aparecerán cuando termines de hablar.</p>}
-    </section>
-  );
 }
 
 function TopicCard({ topic, index }) {

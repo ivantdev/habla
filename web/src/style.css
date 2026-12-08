@@ -572,18 +572,23 @@ td { width: 40%; }
 @keyframes think-fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 @media (prefers-reduced-motion: reduce) { .think-bar i { transform: scaleX(.5); } }
 .ipa-empty { margin-top: .75rem; font-size: .875rem; }
-.ipa-words { display: flex; flex-wrap: wrap; gap: .5rem; margin: .75rem 0 0; padding: 0; list-style: none; }
-.ipa-words li {
-  display: grid;
-  gap: .1rem;
-  padding: .4rem .6rem;
-  border: 1px solid var(--line);
-  border-radius: .5rem;
-  font-size: .8125rem;
-  color: var(--muted);
-}
-.ipa-words li strong { color: #1a1b23; font-size: .9375rem; }
-.ipa-words li.differs { border-color: #e7b46a; background: #fff8ec; }
+.phonetic-sentence { margin: 1rem 0 .35rem; font-size: 1.1rem; line-height: 1.65; overflow-wrap: anywhere; }
+.phonetic-transcription { margin: 0 0 1rem; font-size: 1.2rem; line-height: 1.9; word-spacing: .25em; overflow-wrap: anywhere; }
+.ipa-word { word-spacing: normal; }
+.phonetic-transcription mark { color: inherit; border-radius: .15em; word-spacing: normal; }
+.ipa-difference { background: #fff0d5; text-decoration: underline; text-decoration-color: #9a5518; text-underline-offset: .22em; }
+.ipa-uncertain { background: transparent; text-decoration: underline dotted #82776b; text-underline-offset: .22em; }
+.ipa-unavailable { color: var(--muted); }
+.phonetic-sensitivity { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; font-size: .8125rem; color: var(--muted); }
+.phonetic-sensitivity select { width: auto; padding: .3rem .5rem; }
+.phonetic-legend { display: flex; flex-wrap: wrap; gap: .4rem 1rem; margin-top: .6rem; font-size: .75rem; color: var(--muted); }
+.phonetic-legend span:first-child { text-decoration: underline solid #9a5518; text-underline-offset: .2em; }
+.phonetic-legend span:last-child { text-decoration: underline dotted #82776b; text-underline-offset: .2em; }
+.phonetic-references { margin-top: 1rem; padding-top: .75rem; border-top: 1px solid var(--line); font-size: .8125rem; }
+.phonetic-references summary { cursor: pointer; }
+.phonetic-references dl { display: grid; grid-template-columns: minmax(3rem, auto) minmax(0, 1fr); gap: .4rem .8rem; }
+.phonetic-references dt { font-weight: 650; overflow-wrap: anywhere; }
+.phonetic-references dd { margin: 0; overflow-wrap: anywhere; }
 .correction-stage { width: min(100%, 46rem); margin-inline: auto; }
 .correction-stage > header { display: grid; gap: .6rem; justify-items: start; margin-bottom: 1.25rem; }
 .mic-state { display: inline-flex; align-items: center; gap: .5rem; font-weight: 650; color: var(--selection-ink); }

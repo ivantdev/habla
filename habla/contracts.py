@@ -189,6 +189,12 @@ class AttemptList(DTO):
     items: Annotated[list[AnchorAttempt], Field(max_length=15)]
 
 
+class PhoneticSegment(DTO):
+    text: str
+    differs: bool
+    missing_reference: str | None = None
+
+
 class PhoneticWord(DTO):
     """Lo que oye el reconocedor fonético en una palabra o frase (D-21). No es nota ni diagnóstico."""
 
@@ -198,6 +204,11 @@ class PhoneticWord(DTO):
     heard: str
     expected: str | None = None
     differences: Count | None = None
+    segments: list[PhoneticSegment] | None = None
+    reference_variants: list[str] | None = None
+    reference_source: str | None = None
+    comparison_status: Literal["match", "variant", "difference", "unavailable"] | None = None
+    comparison_version: str | None = None
 
 
 class CorrectionTopic(DTO):

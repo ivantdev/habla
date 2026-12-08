@@ -6,6 +6,8 @@ Proyecto de Sistemas Inteligentes para practicar conversación en inglés con un
 
 **MVP del producto ([D-21](docs/REQUIREMENTS.md#7-decisiones-y-parámetros-por-completar)).** Con los modelos locales (modo `real`), eliges tema, nivel y duración y conversas por voz con el tutor. Mientras hablas, la pantalla muestra los fonemas (IPA) que oye el reconocedor. Al cerrar cada turno, los compara palabra por palabra con los esperados. Es una ayuda para practicar, no una nota ni un diagnóstico validado. Al vencer el tiempo, el tutor se despide y pasa a la corrección. Repasa hasta tres temas («You said "he do homework". Repeat with me: he does homework.»), con dos intentos por tema y una pista si fallas. La práctica termina con un resumen, y el informe queda en el historial.
 
+En esta rama, el panel presenta la frase y debajo su IPA espaciada, con resaltado por segmento y sensibilidad ajustable. La comparación admite referencias contextuales y un léxico pequeño de variantes; las diferencias pequeñas siguen visibles como inciertas. [Comportamiento, límites y verificación](docs/verification/IPA-CONTEXTO-MVP.md).
+
 Sin GPU, el modo `fixture` (por defecto) recorre el mismo flujo con audio y modelos simulados.
 
 ## Componentes y conectores
