@@ -70,6 +70,7 @@ La spec primaria responde por el cumplimiento de cada requisito; las colaborador
 | D-16 Corpus interno del equipo | SPEC-06/01; G1 (copia) y G3 (RT-06 y WER) |
 | D-17 Desviación de RF-18 en la iteración 1 | SPEC-04/05/07; G2 (desviación) y G3 (corrección) |
 | D-18 Consentimiento y usuario base | SPEC-03/06; G1 (usuario base y consentimiento sembrado) y G3 (texto de consentimiento) |
+| D-20 Criterio de RNF-06 y analizador lingüístico | SPEC-09/01; G1 (analizador) y G3 (acotación del informe y RT-06) |
 
 ## Criterios de aceptación de la demostración
 

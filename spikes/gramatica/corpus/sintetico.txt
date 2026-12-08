@@ -1,0 +1,214 @@
+# Corpus sintético anotado para el spike de gramática y vocabulario (S09-P-01).
+# Formato y criterios: GUIA-ANOTACION.md. Borrador del gold escrito por Claude Code;
+# pendiente de revisión de Nicolás antes de usar sus cifras como resultado.
+#
+# Marca: [[texto dicho -> corrección | categoría nivel | nota]]
+#   categoría: g = gramática, v = vocabulario
+#   nivel: c = cambia el significado o dificulta entender, e = error claro pero comprensible,
+#          a = variación aceptable (no debe señalarse; sin corrección)
+
+## syn-01 | A2 | restaurant
+T: Hi! How are you today?
+S: I'm fine, thank you. I'm a little tired because I [[work -> worked | g e]] a lot yesterday.
+T: Oh no. What kind of food do you like?
+S: I like pizza and pasta. My favorite food is [[the pizza -> pizza | g e]].
+T: Nice! Do you often eat at restaurants?
+S: Not much. [[Is -> It's | g e]] very expensive in my city.
+T: That makes sense. What do you usually order?
+S: Usually I order a hamburger and a soda. [[And for dessert, ice cream. | g a | fragmento natural en el habla]]
+T: Yum. Is there a restaurant you like near your house?
+S: Yes, [[there's two | g a | coloquial frecuente]] restaurants near my house. The waiter [[know -> knows | g e]] my name.
+T: That's friendly! Is the food good there?
+S: Yes, the food is [[very delicious | v a | intensificador coloquial]] and the people [[is -> are | g e]] very nice.
+
+## syn-02 | B1 | restaurant
+T: Tell me about a restaurant you enjoyed recently.
+S: Last month I went to a restaurant in Medellín with my family. We ordered [[bandeja paisa | v a | plato típico, nombre propio]] and it was amazing.
+T: That sounds great! What made it special?
+S: The service was excellent. The waiter [[explained us -> explained to us | g e]] all the dishes and he [[recommend -> recommended | g e]] the fish.
+T: Would you recommend it to a friend?
+S: Yes, but it's [[more cheap -> cheaper | g e]] at lunch. At night it's a little expensive.
+T: Has a restaurant ever got your order wrong?
+S: Yes, one time I asked for a vegetarian dish and they brought me chicken. I [[was boring -> was bored | g c | boring cambia el sentido]] because we waited one hour.
+T: Oh no! What did you do?
+S: I [[discussed -> argued | v c | falso amigo de discutir]] with the waiter, but in the end they gave us a free dessert.
+T: At least you got dessert! Do you prefer eating out or cooking at home?
+S: I prefer cooking at home. It's healthier and I can control the ingredients.
+
+## syn-03 | B2 | restaurant
+T: What makes a restaurant worth its price?
+S: For me it's the atmosphere. If the food is good but the place is noisy, it's not worth it.
+T: That's a good point. How would you handle a disappointing meal?
+S: I would complain politely. Last year I [[have complained -> complained | g e]] about a cold soup and they changed it immediately.
+T: Do you think eating out has changed in your city?
+S: Definitely. There are [[less people | g a | uso extendido en el habla]] going to traditional restaurants and more people ordering takeaway.
+T: Why do you think that is?
+S: Because the apps are very convenient. Also, prices have gone up a lot since the pandemic, so people prefer to eat at home.
+T: If you opened a restaurant, what kind would it be?
+S: If I [[would open -> opened | g e]] a restaurant, it would be a small place with local cuisine and sustainable ingredients.
+T: That sounds lovely.
+S: Yeah, [[I've got | g a]] a lot of ideas, but it's a risky business. [[Me and my wife | g a | coloquial]] have talked about it for years.
+
+## syn-04 | A2 | weekend
+T: Hello! What did you do last weekend?
+S: On Saturday I [[go -> went | g e]] to the park with my dog.
+T: That's nice. What's your dog's name?
+S: His name is Toby. He [[has three years -> is three years old | v e | calco de tener años]].
+T: Toby is young! What else did you do?
+S: On Sunday I [[visit -> visited | g e]] my grandmother. She [[cook -> cooked | g e]] [[arepas | v a | comida típica]] for everybody.
+T: Delicious! Do you like your weekends at home or outside?
+S: Outside. At home I'm [[boring -> bored | g c | boring cambia el sentido]].
+T: What are you going to do next weekend?
+S: I'm [[gonna | g a]] watch a football match with my friends.
+
+## syn-05 | B1 | weekend
+T: How was your weekend?
+S: It was great, thanks. On Friday we [[made a party -> had a party | v e]] for my brother's birthday.
+T: Fun! How many people came?
+S: Around twenty people. [[Everybody brought their | g a | they singular]] own drinks, so it was easy.
+T: Smart. What did you do on Sunday?
+S: Yesterday I [[go, I went | g a | autocorrección]] to the beach with my cousins. The trip was very [[funny -> fun | v e | divertido]] but the traffic was terrible.
+T: Traffic can be awful. How long did it take?
+S: We [[expected -> waited for | v c | falso amigo de esperar]] the bus for one hour, and then the trip was two hours.
+T: That's a long time! Was it worth it?
+S: Yes, the beach was beautiful. I want to go again, but next time I [[prefer go -> prefer to go | g e]] by car.
+
+## syn-06 | B2 | weekend
+T: What's your idea of a perfect weekend?
+S: Honestly, a perfect weekend for me is sleeping late, reading a good book and cooking something special.
+T: That sounds relaxing. Do you usually manage to do that?
+S: Not really. [[Actually -> Currently | v c | falso amigo de actualmente]] I work on Saturdays, so I only have Sunday free.
+T: That must be tiring. How do you make the most of Sunday?
+S: I try to disconnect. I turn off my phone and I go hiking in the mountains near the city.
+T: Do you go alone or with friends?
+S: Usually with friends, [[but it depends of -> but it depends on | g e]] the weather. If it rains, we stay home and play board games.
+T: Board games are fun. Which ones do you play?
+S: We play a lot of strategy games. [[It was, like, | g a | relleno coloquial]] really intense last time because my friend [[didn't accepted -> didn't accept | g e]] that he lost.
+
+## syn-07 | A2 | travel
+T: Hi! Do you like traveling?
+S: Yes, I love it. Last year I [[travel -> traveled | g e]] to Cartagena.
+T: Wonderful! How did you get there?
+S: By plane. [[The travel -> The trip | v e]] was short, only one hour.
+T: What did you do in Cartagena?
+S: I went to the beach and I [[eat -> ate | g e]] a lot of fish. The city is very beautiful.
+T: Did you go with your family?
+S: Yes, with my parents and my sister. My sister is [[embarrassed -> pregnant | v c | falso amigo de embarazada]], so she rested a lot.
+T: Congratulations to your sister! Where do you want to travel next?
+S: I want to go to Mexico. I [[have thirty years -> am thirty years old | v e | calco de tener años]] and I [[never left -> have never left | g e]] Colombia.
+
+## syn-08 | B1 | travel
+T: Tell me about the last trip you took.
+S: In July I went to Spain for two weeks. It was my first time in Europe.
+T: How exciting! What surprised you the most?
+S: The food and the schedules. People eat dinner very late, at ten or eleven at night.
+T: That's a big difference! Did you have any problems during the trip?
+S: Yes, I [[lost -> missed | v e | perder un transporte]] the train from Madrid to Barcelona, so I had to buy another ticket.
+T: Oh no. Was it expensive?
+S: A little. Also, the first night I was [[constipated -> sick with a cold | v c | falso amigo de constipado]] so I stayed in the hotel.
+T: I hope you felt better soon. Where did you stay?
+S: In a small hotel near the center. [[The people was -> The people were | g e]] very kind and they gave me a lot of [[informations -> information | g e]] about the city.
+T: Would you go back?
+S: Of course. I [[have been -> went | g e]] to Barcelona last summer and I want to see more cities.
+
+## syn-09 | B2 | travel
+T: Do you prefer organized tours or traveling independently?
+S: I definitely prefer traveling independently. Tours are convenient, but you don't get to know the local culture.
+T: What's the most memorable place you've visited?
+S: Probably Cusco. The altitude was hard at first, but the views were breathtaking.
+T: How did you deal with the altitude?
+S: I drank a lot of coca tea and took it easy the first two days. [[If I would have known -> If I had known | g e]] it was so hard, I would have stayed one more night in Lima.
+T: Good advice. Do you think tourism has a negative impact on places like that?
+S: In some ways, yes. The center is full of tourists and the locals can't afford to live there anymore.
+T: That's a real problem in many cities.
+S: Exactly. I think governments should [[realize -> carry out | v e | falso amigo de realizar]] more projects to protect those neighborhoods.
+
+## syn-10 | A2 | job_interview
+T: Hello! Today let's practice a job interview. Can you tell me about yourself?
+S: Yes. My name is Andrés. I [[have twenty-five years -> am twenty-five years old | v e | calco de tener años]] and I live in Bogotá.
+T: Nice to meet you, Andrés. What do you do?
+S: I [[am engineer -> am an engineer | g e]]. I work in a small company.
+T: What do you like about your job?
+S: I like my team. [[They is -> They are | g e]] very friendly.
+T: Why do you want this new job?
+S: Because I want to learn more. [[And the salary is better. | g a | fragmento natural]]
+T: That's honest! When can you start?
+S: I can start next month. I [[need tell -> need to tell | g e]] my boss first.
+
+## syn-11 | B1 | job_interview
+T: Thanks for coming. Could you tell me about your experience?
+S: Sure. I [[studied a career in -> studied for a degree in | v e | carrera]] business and I [[work since -> have worked for | g e]] three years in a marketing agency.
+T: What are your main responsibilities?
+S: I manage social media for five clients and I prepare monthly reports. Sometimes I also [[assist to -> attend | v c | falso amigo de asistir]] meetings with the clients.
+T: What's your biggest strength?
+S: I'm very organized. My boss always says I'm the person who never forgets a deadline.
+T: And a weakness?
+S: Sometimes I'm too [[sensible -> sensitive | v c | falso amigo de sensible]] when people criticize my work, but I'm working on it.
+T: That's a good answer. Why do you want to leave your current job?
+S: I want new challenges. In my company I [[win -> earn | v c | falso amigo de ganar]] two million pesos per month, and here the opportunities are bigger.
+T: Do you have any questions for me?
+S: Yes. [[Where you work -> Where do you work | g e]] most of the time, in the office or from home?
+
+## syn-12 | B2 | job_interview
+T: Let's start. Why are you interested in this position?
+S: I've been working in data analysis for four years, and I'd like to move into a role with more strategic responsibility.
+T: Can you describe a difficult project you've worked on?
+S: Last year we had to migrate all our customer data to a new system in three months. It was stressful, but we finished on time.
+T: How did you manage the pressure?
+S: We divided the work [[in small tasks -> into small tasks | g e]] and had short meetings every morning. That way nobody felt lost.
+T: What would your colleagues say about you?
+S: They'd probably say I'm calm and reliable. I [[am agree -> agree | g e]] that communication is my strongest skill.
+T: Where do you see yourself in five years?
+S: Leading a small team, ideally. I'd also like to finish a master's degree, [[but it depends on | g a | correcto]] the time I have.
+T: Do you have any questions?
+S: Yes, [[who would I | g a | correcto en registro oral]] be reporting to, and how is the team organized?
+
+## syn-13 | A2 | news
+T: Hi! Did you hear any news this week?
+S: Yes. I [[see -> saw | g e]] on TV that it rained a lot in my city.
+T: Oh! Was there any problem?
+S: Some streets [[was -> were | g e]] closed. I [[arrive -> arrived | g e]] late to work.
+T: That's annoying. How do you usually get the news?
+S: On my phone. I read the news every morning [[in the bus -> on the bus | g e]].
+T: Do you like reading the news?
+S: Not always. Sometimes the news [[is | g a | uso correcto]] very sad.
+T: That's true. What kind of news do you prefer?
+S: I prefer sports news. My team [[win -> won | g e]] yesterday!
+
+## syn-14 | B1 | news
+T: What's a news story you found interesting recently?
+S: I read that the city is going to build a new metro line. It's very important because the traffic is terrible.
+T: Do you think it will help?
+S: I hope so. But the last project [[took | g a | pasado simple aceptable]] too long and it was very expensive.
+T: How do you usually get your news?
+S: Mostly from social media, but I try to check different sources because there is a lot of fake news.
+T: That's a good habit. Do you discuss the news with friends?
+S: Yes, but sometimes we [[discuss -> argue | v c | falso amigo de discutir]] a lot about politics, so I prefer to talk about other topics.
+T: What topics do you prefer?
+S: Science and technology. Last week I read an article about a new treatment for cancer. [[It make -> It makes | g e]] me optimistic.
+T: That's great news.
+S: Yes. And it's [[different than | g a | variante aceptada]] other news because it's positive.
+
+## syn-15 | B2 | news
+T: Do you think young people follow the news enough?
+S: I think they follow it, but in a different way. They get short videos instead of reading long articles.
+T: Is that a problem?
+S: Partly. Short videos can't explain complex issues, so people end up with a superficial understanding.
+T: How could the media adapt?
+S: They could combine both formats: short videos to get attention and longer articles for the details. Some newspapers have already started doing that.
+T: Do you trust traditional media?
+S: More than social media, but not completely. Every newspaper has its own agenda, so I try to compare several sources before [[I make my opinion -> I form an opinion | v e | colocación]].
+T: That's a mature approach.
+S: Thanks. My father always told me that. He [[remembers me -> reminds me | v c | falso amigo de recordar]] every time I share something without checking it.
+
+## syn-16 | B1 | weekend
+T: What did you do yesterday?
+S: I stayed at home and watched a series. It was raining all day, so I didn't want to go out.
+T: Which series did you watch?
+S: A Korean drama about a family that owns a restaurant. I watched six episodes in one day.
+T: Wow! Do you watch series often?
+S: Only on weekends. During the week I'm too tired after work.
+T: What else do you like doing on weekends?
+S: I like going to the [[library -> bookstore | v c | falso amigo de librería]] to buy books. Last Saturday I bought two novels.
+T: What kind of novels do you like?
+S: Mystery novels. I like trying to guess who the killer is before the end.
