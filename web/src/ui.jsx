@@ -1,20 +1,57 @@
 import React from "react";
+import { Link, NavLink, useLocation } from "react-router-dom";
 import {
-  AudioLines, BriefcaseBusiness, Check, Circle, Clock3, FileText, MessageCircle,
-  Newspaper, Plane, Sun, Utensils,
+  AudioLines, BriefcaseBusiness, Check, Circle, Clock3, FlaskConical,
+  History, MessageCircle, Newspaper, Plane, Sun, Utensils,
 } from "lucide-react";
 
 export const topicDetails = {
-  restaurant: { Icon: Utensils, color: "peach", description: "Una mesa, un menú y algo que contar." },
-  job_interview: { Icon: BriefcaseBusiness, color: "lavender", description: "Habla de ti y de lo que sabes hacer." },
-  weekend: { Icon: Sun, color: "yellow", description: "Planes, pasatiempos y pequeñas historias." },
-  travel: { Icon: Plane, color: "blue", description: "El siguiente destino empieza hablando." },
-  news: { Icon: Newspaper, color: "mint", description: "Comparte lo que pasa a tu alrededor." },
+  restaurant: { Icon: Utensils, description: "Pide una recomendación, pregunta por el menú y aclara tus restricciones alimentarias." },
+  job_interview: { Icon: BriefcaseBusiness, description: "Cuenta tu experiencia y responde preguntas sobre un puesto que te interesa." },
+  weekend: { Icon: Sun, description: "Habla de tus pasatiempos y haz planes para el fin de semana." },
+  travel: { Icon: Plane, description: "Pregunta cómo llegar a un lugar y conversa sobre tus planes de viaje." },
+  news: { Icon: Newspaper, description: "Cuenta una noticia que hayas leído y explica qué piensas de ella." },
 };
 
 export function TopicIcon({ topicId, size = 22 }) {
-  const { Icon = MessageCircle, color = "mint" } = topicDetails[topicId] ?? {};
-  return <span className={"topic-icon " + color}><Icon size={size} strokeWidth={1.7} aria-hidden="true" /></span>;
+  const Icon = topicDetails[topicId]?.Icon ?? MessageCircle;
+  return <Icon size={size} strokeWidth={1.7} aria-hidden="true" />;
+}
+
+export function AppLayout({ children, className = "", sessionContext, sessionControls, scenario }) {
+  const { pathname } = useLocation();
+  const wordmark = <><AudioLines size={23} strokeWidth={2} aria-hidden="true" />¡Habla!</>;
+
+  return (
+    <div className="app-layout">
+      <a className="skip" href="#contenido">Saltar al contenido</a>
+      <header className="topbar">
+        <div className="topbar-inner">
+          {sessionContext ? (
+            <div className="session-context"><span className="brand">{wordmark}</span>{sessionContext}</div>
+          ) : (
+            <>
+              <Link to="/practica" className="brand" aria-label="¡Habla! Inicio">{wordmark}</Link>
+              <nav aria-label="Navegación principal">
+                <NavLink to="/practica"><MessageCircle size={17} aria-hidden="true" />Practicar</NavLink>
+                <NavLink to="/sesiones" className={pathname === "/comparar" ? "active" : undefined}>
+                  <History size={17} aria-hidden="true" />Historial
+                </NavLink>
+              </nav>
+            </>
+          )}
+          <div className="topbar-actions">
+            {sessionControls}
+            <span className="simulation-tag"><FlaskConical size={15} aria-hidden="true" />Modo de prueba</span>
+          </div>
+        </div>
+      </header>
+      <main id="contenido" className={"content " + className} tabIndex={-1}>
+        {scenario && <p className="notice scenario"><FlaskConical size={16} aria-hidden="true" />{scenario}</p>}
+        {children}
+      </main>
+    </div>
+  );
 }
 
 export function PageHeading({ title, description, children }) {
@@ -33,26 +70,6 @@ export function EmptyState({ Icon = MessageCircle, title, children }) {
       <h2>{title}</h2>
       {children}
     </div>
-  );
-}
-
-export function PracticeSteps({ status }) {
-  const current = { ready: 0, conversation: 0, anchors: 1, processing: 2, completed: 2 }[status] ?? 0;
-  return (
-    <ol className="practice-steps" aria-label="Etapas de la práctica">
-      {[
-        { title: "Conversa", detail: "A tu nivel", Icon: MessageCircle },
-        { title: "Lee cinco frases", detail: "Practica los sonidos", Icon: AudioLines },
-        { title: "Revisa tu informe", detail: "Vuelve a escucharte", Icon: FileText },
-      ].map(({ title, detail, Icon }, index) => (
-        <li key={title} className={index < current ? "done" : index === current ? "current" : ""}
-          aria-current={status && index === current ? "step" : undefined}>
-          <span className="step-icon">{index < current ? <Check size={18} aria-hidden="true" />
-            : <Icon size={18} strokeWidth={1.7} aria-hidden="true" />}</span>
-          <span><strong>{title}</strong><small>{detail}</small></span>
-        </li>
-      ))}
-    </ol>
   );
 }
 

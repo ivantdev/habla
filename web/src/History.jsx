@@ -1,44 +1,50 @@
-import React, { useEffect, useState } from "react";
-import { Link, useParams, useSearchParams } from "react-router-dom";
-import { AudioLines, BookOpen, CalendarDays, Check, CircleHelp, FileText, History as HistoryIcon, Plus, Scale, Search, TextQuote } from "lucide-react";
+import React, { useEffect, useRef, useState } from "react";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { ArrowLeft, ArrowRight, AudioLines, History as HistoryIcon, Scale, Search } from "lucide-react";
 import { api, practicePath, reasonLabel, statusLabel } from "./api.js";
-import { EmptyState, PageHeading, StatusBadge, TopicIcon } from "./ui.jsx";
+import { EmptyState, PageHeading, StatusBadge } from "./ui.jsx";
 
 const formatDate = new Intl.DateTimeFormat("es", { dateStyle: "medium", timeStyle: "short" });
 const categories = {
-  pronunciation: { name: "Pronunciación", Icon: AudioLines, color: "mint" },
-  grammar: { name: "Gramática", Icon: TextQuote, color: "lavender" },
-  vocabulary: { name: "Vocabulario", Icon: BookOpen, color: "peach" },
+  pronunciation: { name: "Pronunciación", id: "pronunciacion", description: "Evaluada a partir de las cinco frases de lectura." },
+  grammar: { name: "Gramática", id: "gramatica", description: "Observaciones basadas en la transcripción." },
+  vocabulary: { name: "Vocabulario", id: "vocabulario", description: "Uso de palabras y expresiones en la conversación." },
 };
 const categoryText = {
-  no_supported_observations: "Sin observaciones respaldadas.", not_evaluated: "No se pudo evaluar.",
+  no_supported_observations: "Sin observaciones respaldadas.",
+  not_evaluated: "No se pudo evaluar.",
 };
 
 function useHistory() {
   const [page, setPage] = useState(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const request = useRef(null);
 
-  function load(cursor, signal) {
+  function load(cursor) {
+    request.current?.abort();
+    const controller = new AbortController();
+    request.current = controller;
     setLoading(true);
     setError("");
     const query = cursor ? "?cursor=" + encodeURIComponent(cursor) : "";
-    api("/history" + query, "HistoryPage", { signal })
-      .then((next) => setPage((prior) => ({
-        ...next, items: cursor ? [...prior.items, ...next.items] : next.items,
-      })))
-      .catch((error) => { if (error.name !== "AbortError") setError(error.message); })
-      .finally(() => { if (!signal?.aborted) setLoading(false); });
+    api("/history" + query, "HistoryPage", { signal: controller.signal })
+      .then((next) => {
+        if (!controller.signal.aborted) setPage((prior) => ({
+          ...next, items: cursor ? [...prior.items, ...next.items] : next.items,
+        }));
+      })
+      .catch((error) => { if (!controller.signal.aborted) setError(error.message); })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
   }
 
   useEffect(() => {
-    const controller = new AbortController();
-    load(null, controller.signal);
-    return () => controller.abort();
+    load();
+    return () => request.current?.abort();
   }, []);
 
   return {
-    page, error, loading,
+    page, error, loading, reload: () => load(),
     more: page?.next_cursor && <button type="button" className="secondary" disabled={loading}
       onClick={() => load(page.next_cursor)}>Cargar más sesiones</button>,
   };
@@ -49,71 +55,117 @@ function labelFor(catalog, topicId) {
 }
 
 export function History({ catalog }) {
-  const { page, error, more, loading } = useHistory();
+  const { page, error, more, loading, reload } = useHistory();
+  const [query] = useSearchParams();
+  const navigate = useNavigate();
   const [filter, setFilter] = useState("all");
   const [search, setSearch] = useState("");
+  const [selected, setSelected] = useState(query.has("comparar") ? [] : null);
   const items = (page?.items ?? []).filter((item) =>
     (filter === "all" || item.status === filter) &&
     (labelFor(catalog, item.topic_id) + " " + item.level).toLocaleLowerCase("es").includes(search.trim().toLocaleLowerCase("es")));
 
+  function compare(event) {
+    event.preventDefault();
+    if (selected?.length !== 2) return;
+    const [left, right] = [...selected].sort((a, b) => Date.parse(a.date) - Date.parse(b.date));
+    navigate("/comparar?" + new URLSearchParams({ left: left.id, right: right.id }));
+  }
+
   return (
     <div className="history-page">
-      <PageHeading title="Tus conversaciones" description="Vuelve a tus sesiones. Escúchate con otra perspectiva.">
-        <Link className="button" to="/practica"><Plus size={17} aria-hidden="true" />Nueva práctica</Link>
+      <PageHeading title="Historial de prácticas" description="Recupera tus informes o compara dos sesiones completadas.">
+        {page?.items.length > 0 && (
+          <button className="secondary" type="button" aria-pressed={selected !== null}
+            onClick={() => setSelected(selected === null ? [] : null)}>
+            <Scale size={17} aria-hidden="true" />{selected ? "Salir de la selección" : "Comparar sesiones"}
+          </button>
+        )}
       </PageHeading>
-      {error && <p className="notice error" role="alert">{error}</p>}
-      <section className="panel history-panel" aria-label="Historial de prácticas">
-        <div className="history-toolbar">
-          <div className="filter-tabs" role="group" aria-label="Filtrar sesiones">
-            {[["all", "Todas"], ["completed", "Completadas"], ["incomplete", "Incompletas"]].map(([value, label]) =>
-              <button key={value} type="button" aria-pressed={filter === value}
-                onClick={() => setFilter(value)}>{label}</button>)}
+      {error && <div className="notice error" role="alert">
+        <p>{error}</p><button className="secondary" onClick={reload}>Reintentar</button>
+      </div>}
+      {!page && loading && <p className="loading-line" role="status"><span className="spinner" />Cargando sesiones…</p>}
+      {page?.items.length === 0 && <EmptyState Icon={HistoryIcon} title="Aún no tienes prácticas">
+        <p>Cuando termines una sesión, podrás consultar su informe aquí.</p>
+        <Link className="button" to="/practica">Comenzar práctica</Link>
+      </EmptyState>}
+      {page?.items.length > 0 && (
+        <form onSubmit={compare} aria-label={selected ? "Seleccionar sesiones para comparar" : "Historial de prácticas"}>
+          {selected && (
+            <div className="compare-selection-bar">
+              <p role="status">Selecciona dos sesiones con informe. {selected.length} de 2 seleccionadas.</p>
+              <button disabled={selected.length !== 2}>Ver comparación <ArrowRight size={17} aria-hidden="true" /></button>
+            </div>
+          )}
+          <div className="history-toolbar">
+            <div className="filter-tabs" role="group" aria-label="Filtrar sesiones">
+              {[["all", "Todas"], ["completed", "Completadas"], ["incomplete", "Incompletas"]].map(([value, label]) => (
+                <button key={value} type="button" aria-pressed={filter === value} onClick={() => setFilter(value)}>{label}</button>
+              ))}
+            </div>
+            <label className="search-input"><Search size={17} aria-hidden="true" />
+              <span className="sr-only">Buscar por tema o nivel</span>
+              <input type="search" value={search} placeholder="Buscar tema o nivel"
+                onChange={(event) => setSearch(event.target.value)} />
+            </label>
           </div>
-          <label className="search-input"><Search size={17} aria-hidden="true" />
-            <span className="sr-only">Buscar por tema o nivel</span>
-            <input type="search" value={search} placeholder="Buscar tema o nivel"
-              onChange={(event) => setSearch(event.target.value)} />
-          </label>
-        </div>
-        {!page && loading && <p className="loading-line" role="status"><span className="spinner" />Cargando sesiones…</p>}
-        {page?.items.length === 0 && <EmptyState Icon={HistoryIcon} title="Tu primera conversación te espera">
-          <p>Cada práctica y su informe tendrán un lugar aquí.</p>
-          <Link className="button" to="/practica">Explorar los temas</Link>
-        </EmptyState>}
-        {page && page.items.length > 0 && items.length === 0 && <EmptyState Icon={Search} title="Busquemos otra conversación">
-          <p>Prueba con otro tema, nivel o estado.</p>
-          <button className="secondary" onClick={() => { setFilter("all"); setSearch(""); }}>Ver todas las sesiones</button>
-        </EmptyState>}
-        {items.length > 0 && <ul className="session-list">
-          {items.map((item) => <li key={item.id}>
-            <TopicIcon topicId={item.topic_id} size={23} />
-            <div className="session-title">
-              <Link to={"/sesiones/" + item.id}>{labelFor(catalog, item.topic_id)}<span className="level-tag">{item.level}</span></Link>
-              <time dateTime={item.date}><CalendarDays size={13} aria-hidden="true" />{formatDate.format(new Date(item.date))}</time>
-            </div>
-            <div className="session-status"><StatusBadge status={item.status} label={statusLabel[item.status]} />
-              {item.audio_availability === "available" && <small><AudioLines size={13} aria-hidden="true" />Audios disponibles</small>}
-            </div>
-            <Link className="session-open" to={"/sesiones/" + item.id}><FileText size={16} aria-hidden="true" />
-              {item.report_available ? "Ver informe" : "Ver sesión"}</Link>
-          </li>)}
-        </ul>}
-        {more && <div className="pagination">{more}</div>}
-      </section>
-      <div className="history-note"><Scale size={19} aria-hidden="true" />
-        <p>¿Tienes dos sesiones completadas? <Link to="/comparar">Compara sus resultados por sonido.</Link></p>
-      </div>
+          {items.length === 0 ? <EmptyState Icon={Search} title="No hay sesiones con estos filtros">
+            <button className="secondary" type="button" onClick={() => { setFilter("all"); setSearch(""); }}>Ver todas las sesiones</button>
+          </EmptyState> : (
+            <ul className="session-list">
+              {items.map((item) => {
+                const topic = labelFor(catalog, item.topic_id);
+                const date = formatDate.format(new Date(item.date));
+                const checked = selected?.some((session) => session.id === item.id);
+                return <li key={item.id}>
+                  {selected && item.report_available && (
+                    <input className="compare-check" type="checkbox" checked={checked}
+                      disabled={!checked && selected.length === 2}
+                      aria-label={"Seleccionar " + topic + " del " + date}
+                      onChange={(event) => setSelected(event.target.checked
+                        ? [...selected, item] : selected.filter((session) => session.id !== item.id))} />
+                  )}
+                  <div className="session-title">
+                    <div><strong>{topic}</strong><span className="level-tag">Nivel {item.level}</span>
+                      <StatusBadge status={item.status} label={statusLabel[item.status]} /></div>
+                    <p><time dateTime={item.date}>{date}</time><span aria-hidden="true"> · </span>
+                      {item.report_available
+                        ? item.audio_availability === "available" ? "Informe y audio disponibles" : "Informe disponible · Audio no disponible"
+                        : "Sin informe"}
+                    </p>
+                  </div>
+                  <Link className="session-open" to={"/sesiones/" + item.id}>
+                    {item.report_available ? "Ver informe" : "Ver detalle"}<ArrowRight size={16} aria-hidden="true" />
+                  </Link>
+                </li>;
+              })}
+            </ul>
+          )}
+          {more && <div className="pagination">{more}</div>}
+        </form>
+      )}
     </div>
   );
 }
 
 function AudioPlayer({ label, url }) {
   const [unavailable, setUnavailable] = useState(false);
+
   return (
     <div className="audio-player">
       <span>{label}</span>
       {unavailable ? <span className="muted">Audio no disponible.</span>
         : <audio aria-label={label} controls preload="none" src={url} onError={() => setUnavailable(true)} />}
+    </div>
+  );
+}
+
+function RecordingPair({ audioId, referenceId }) {
+  return (
+    <div className="audio-pair">
+      <AudioPlayer label="Tu muestra sintética" url={"/api/v1/audio/" + encodeURIComponent(audioId)} />
+      {referenceId && <AudioPlayer label="Referencia de prueba" url={"/api/v1/references/" + encodeURIComponent(referenceId)} />}
     </div>
   );
 }
@@ -137,80 +189,96 @@ export function Session({ catalog }) {
     return () => controller.abort();
   }, [id]);
 
-  const { view, report, attempts } = detail ?? {};
+  const { view, report, attempts = [] } = detail ?? {};
+  const recordings = new Map(attempts.filter((item) => item.status === "valid" && item.audio_id).map((item, index) => {
+    const phrase = view.anchor_set_version === catalog.anchor_set_version
+      ? catalog.anchors.find((phrase) => phrase.id === item.phrase_id) : null;
+    return [item.audio_id, { phrase, position: phrase?.position ?? index + 1 }];
+  }));
+  const linkedRecordings = new Set(report?.categories.pronunciation.observations.map((item) => item.audio_id));
+  const otherRecordings = [...recordings].filter(([audioId]) => !linkedRecordings.has(audioId));
+
   return (
     <div className="session-page">
-      <Link className="back" to="/sesiones">Volver a mis sesiones</Link>
-      <PageHeading title={view ? labelFor(catalog, view.topic_id) : "Tu sesión"}
-        description={view ? view.level + " · " + formatDate.format(new Date(view.created_at)) : null}>
-        {view && <StatusBadge status={view.status} label={statusLabel[view.status]} />}
-      </PageHeading>
+      <Link className="back" to="/sesiones"><ArrowLeft size={16} aria-hidden="true" />Volver al historial</Link>
       {error && <p className="notice error" role="alert">{error}</p>}
       {!view && !error && <p className="loading-line" role="status"><span className="spinner" />Cargando sesión…</p>}
-      {view && !report && <section className="panel">
-        <EmptyState Icon={HistoryIcon} title={view.status === "incomplete" ? "Puedes volver a empezar" : "Esta práctica está en curso"}>
+      {view && !report && (
+        <>
+          <PageHeading title={view.status === "incomplete" ? "Práctica incompleta" : "Práctica en curso"}
+            description={labelFor(catalog, view.topic_id) + " · Nivel " + view.level} />
           <p>{reasonLabel[view.reason_code] ?? "El informe estará disponible al completar la práctica."}</p>
           <Link className="button" to="/practica">Ir a practicar</Link>
-        </EmptyState>
-      </section>}
-      {report && <>
-        <section className="report-banner">
-          <span className="report-mark"><FileText size={28} strokeWidth={1.4} aria-hidden="true" /></span>
-          <div><h2>Una mirada a tu conversación</h2><p>Observaciones de pronunciación, gramática y vocabulario.</p></div>
-          <span className="report-type">Informe simulado</span>
-        </section>
-        <div className="report-categories">
-          {Object.entries(categories).map(([key, { name, Icon, color }]) => {
+        </>
+      )}
+      {report && (
+        <>
+          <header className="report-heading">
+            <p>{labelFor(catalog, view.topic_id)} <span className="level-tag">Nivel {view.level}</span>
+              <time dateTime={view.created_at}>{formatDate.format(new Date(view.created_at))}</time>
+              <span>{view.duration_seconds / 60} min</span>
+            </p>
+            <h1>Informe de la sesión</h1>
+            <nav aria-label="Categorías del informe">
+              {Object.entries(categories).map(([key, category]) => (
+                <a key={key} href={"#" + category.id}>{category.name} ({report.categories[key].observations.length})</a>
+              ))}
+            </nav>
+          </header>
+          {Object.entries(categories).map(([key, { name, id, description }]) => {
             const category = report.categories[key];
-            return <section className="panel category-card" key={key}>
-              <span className={"topic-icon " + color}><Icon size={22} strokeWidth={1.7} aria-hidden="true" /></span>
-              <h2>{name}</h2>
-              {categoryText[category.status] && <p className="category-empty">
-                {category.status === "not_evaluated" ? <CircleHelp size={16} aria-hidden="true" /> : <Check size={16} aria-hidden="true" />}
-                {categoryText[category.status]}
-              </p>}
-              {category.observations.map((item) => <div className="observation" key={item.id}>
-                {item.student_quote && <blockquote lang="en">“{item.student_quote}”</blockquote>}
-                <p>{item.explanation_es}</p>
-                {item.audio_id && <a className="listen-link" href={"#audio-" + item.audio_id}>
-                  <AudioLines size={15} aria-hidden="true" />Escuchar frase</a>}
-              </div>)}
-            </section>;
+            return (
+              <section className="report-section" key={key} id={id} aria-labelledby={id + "-titulo"}>
+                <h2 id={id + "-titulo"}>{name}</h2>
+                <p className="muted">{description}</p>
+                {categoryText[category.status] && <p className="report-empty">{categoryText[category.status]}</p>}
+                {category.observations.map((item) => {
+                  const recording = key === "pronunciation" ? recordings.get(item.audio_id) : null;
+                  const quote = item.student_quote ?? recording?.phrase?.text_en;
+                  return <article className="observation" key={item.id}>
+                    {recording && <h3>Frase {recording.position}</h3>}
+                    {quote && (
+                      <div className="report-quote">
+                        {key !== "pronunciation" && <strong>Lo que dijiste</strong>}
+                        <blockquote lang="en">“{quote}”</blockquote>
+                      </div>
+                    )}
+                    {recording && <RecordingPair audioId={item.audio_id} referenceId={item.reference_audio_id ?? recording.phrase?.reference_audio_id} />}
+                    <p>{item.explanation_es}</p>
+                  </article>;
+                })}
+                {key === "pronunciation" && otherRecordings.length > 0 && (
+                  <details className="recordings">
+                    <summary>Escuchar {otherRecordings.length === recordings.size ? "las frases de lectura" : "las demás frases"}</summary>
+                    <ul>{otherRecordings.map(([audioId, { phrase, position }]) => (
+                      <li key={audioId}><strong lang={phrase ? "en" : "es"}>{phrase?.text_en ?? "Frase " + position}</strong>
+                        <RecordingPair audioId={audioId} referenceId={phrase?.reference_audio_id} />
+                      </li>
+                    ))}</ul>
+                  </details>
+                )}
+              </section>
+            );
           })}
-        </div>
-        <section className="report-limitations"><h3>Sobre esta evaluación</h3>
-          {report.limitations.map((limitation) => <p key={limitation}>{limitation}</p>)}
-        </section>
-        <section className="panel recordings-panel">
-          <div className="section-heading"><div><h2>Vuelve a escucharte</h2><p>Tus cinco frases, junto a sus referencias de prueba.</p></div><AudioLines size={23} aria-hidden="true" /></div>
-          <ol className="recordings">
-            {attempts.filter((item) => item.status === "valid").map((item, index) => {
-              const phrase = view.anchor_set_version === catalog.anchor_set_version
-                ? catalog.anchors.find((phrase) => phrase.id === item.phrase_id) : null;
-              return <li key={item.id} id={"audio-" + item.audio_id}>
-                <span className="recording-number">{index + 1}</span>
-                <div className="recording-content">
-                  <strong lang={phrase ? "en" : "es"}>{phrase?.text_en ?? "Frase " + (index + 1)}</strong>
-                  <div className="audio-pair">
-                    <AudioPlayer label="Mi muestra sintética" url={"/api/v1/audio/" + encodeURIComponent(item.audio_id)} />
-                    {phrase && <AudioPlayer label="Referencia sintética" url={"/api/v1/references/" + encodeURIComponent(phrase.reference_audio_id)} />}
-                  </div>
-                </div>
-              </li>;
-            })}
-          </ol>
-        </section>
-      </>}
+          <section className="report-limitations">
+            <h2>Alcance de la evaluación</h2>
+            {report.limitations.map((limitation) => <p key={limitation}>{limitation}</p>)}
+          </section>
+          <div className="actions report-actions">
+            <Link className="button" to="/practica">Practicar de nuevo</Link>
+            <Link className="button secondary" to="/sesiones">Ver historial</Link>
+          </div>
+        </>
+      )}
     </div>
   );
 }
 
 function SoundCount({ counts }) {
   return <div className="sound-count">
-    <span>{counts.evaluated_opportunities ? <><strong>{counts.detected_errors}</strong> de {counts.evaluated_opportunities} oportunidades</> : "Sin evidencia evaluable"}</span>
-    {counts.evaluated_opportunities > 0 && <div className="count-track" aria-hidden="true">
-      <span style={{ width: (counts.detected_errors * 100 / counts.evaluated_opportunities) + "%" }} />
-    </div>}
+    <span>{counts.evaluated_opportunities > 0
+      ? <><strong>{counts.detected_errors}</strong> {counts.detected_errors === 1 ? "error" : "errores"} de {counts.evaluated_opportunities} {counts.evaluated_opportunities === 1 ? "oportunidad evaluada" : "oportunidades evaluadas"}</>
+      : "Sin evidencia evaluable"}</span>
     <small>{counts.not_evaluated_opportunities} sin evaluar</small>
   </div>;
 }
@@ -218,76 +286,100 @@ function SoundCount({ counts }) {
 export function Compare({ catalog }) {
   const { page, error: historyError, more, loading } = useHistory();
   const [query, setQuery] = useSearchParams();
-  const [left, setLeft] = useState(query.get("left") ?? "");
-  const [right, setRight] = useState(query.get("right") ?? "");
-  const [comparison, setComparison] = useState(null);
-  const [error, setError] = useState("");
   const leftId = query.get("left");
   const rightId = query.get("right");
+  const [left, setLeft] = useState(leftId ?? "");
+  const [right, setRight] = useState(rightId ?? "");
+  const [result, setResult] = useState(null);
+  const [error, setError] = useState("");
   useEffect(() => {
-    setComparison(null);
+    setResult(null);
     setError("");
     setLeft(leftId ?? "");
     setRight(rightId ?? "");
     if (!leftId || !rightId) return;
     const controller = new AbortController();
-    api("/comparisons?" + new URLSearchParams({ left: leftId, right: rightId }),
-      "Comparison", { signal: controller.signal })
-      .then(setComparison)
+    const params = { signal: controller.signal };
+    api("/comparisons?" + new URLSearchParams({ left: leftId, right: rightId }), "Comparison", params)
+      .then(async (comparison) => {
+        const sessions = await Promise.all([leftId, rightId].map((id) => api(practicePath(id), "Practice", params)));
+        if (!controller.signal.aborted) setResult({ comparison, sessions });
+      })
       .catch((error) => { if (error.name !== "AbortError") setError(error.message); });
     return () => controller.abort();
   }, [leftId, rightId]);
   const items = (page?.items ?? []).filter((item) => item.report_available);
+  const pending = leftId && rightId && !result && !error;
 
   function options(selectedId) {
-    return <>
-      <option value="">Selecciona una sesión</option>
-      {selectedId && !items.some((item) => item.id === selectedId) && <option value={selectedId}>Sesión seleccionada</option>}
-      {items.map((item) => <option key={item.id} value={item.id}>
-        {labelFor(catalog, item.topic_id)} · {item.level} · {formatDate.format(new Date(item.date))}
-      </option>)}
-    </>;
+    return (
+      <>
+        <option value="">Selecciona una sesión</option>
+        {selectedId && !items.some((item) => item.id === selectedId) && <option value={selectedId}>Sesión seleccionada</option>}
+        {items.map((item) => <option key={item.id} value={item.id}>
+          {labelFor(catalog, item.topic_id)} · {item.level} · {formatDate.format(new Date(item.date))}
+        </option>)}
+      </>
+    );
   }
 
   return (
     <div className="compare-page">
-      <PageHeading title="Escucha lo que cambia" description="Compara los mismos sonidos en dos sesiones compatibles." />
-      {(error || historyError) && <p className="notice error" role="alert">{error || historyError}</p>}
-      <section className="panel compare-selection">
-        <form onSubmit={(event) => { event.preventDefault(); setQuery({ left, right }); }}>
-          <div className="compare-fields">
-            <label><span className="select-label"><span className="comparison-dot left" />Sesión 1</span>
-              <select value={left} onChange={(event) => setLeft(event.target.value)}>{options(left)}</select></label>
-            <span className="compare-connector" aria-hidden="true"><Scale size={22} strokeWidth={1.5} /></span>
-            <label><span className="select-label"><span className="comparison-dot right" />Sesión 2</span>
-              <select value={right} onChange={(event) => setRight(event.target.value)}>{options(right)}</select></label>
+      <Link className="back" to="/sesiones"><ArrowLeft size={16} aria-hidden="true" />Volver al historial</Link>
+      <PageHeading title="Comparación de sesiones">
+        {result && <Link to="/sesiones?comparar=1" className="button secondary">Cambiar sesiones</Link>}
+      </PageHeading>
+      {(error || (historyError && !result)) && <p className="notice error" role="alert">{error || historyError}</p>}
+      {!result && !pending && (
+        <section className="compare-selection">
+          <form onSubmit={(event) => { event.preventDefault(); setQuery({ left, right }); }}>
+            <div className="compare-fields">
+              <label>Sesión 1<select value={left} onChange={(event) => setLeft(event.target.value)}>{options(left)}</select></label>
+              <label>Sesión 2<select value={right} onChange={(event) => setRight(event.target.value)}>{options(right)}</select></label>
+            </div>
+            <div className="compare-actions">
+              <p>{page && items.length < 2 ? "Completa dos prácticas para comparar sus resultados por sonido."
+                : "Elige dos sesiones que usaron las mismas frases y la misma versión del evaluador."}</p>
+              <button disabled={!left || !right || left === right}>Comparar sesiones</button>
+            </div>
+          </form>
+          {more && <div className="pagination">{more}</div>}
+        </section>
+      )}
+      {(pending || (loading && !page && !result)) &&
+        <p className="loading-line" role="status"><span className="spinner" />{pending ? "Cargando comparación…" : "Cargando sesiones…"}</p>}
+      {result && (
+        <>
+          <div className="compared-sessions">
+            {result.sessions.map((session, index) => (
+              <section key={session.id}>
+                <p>Sesión {index + 1}</p>
+                <h2>{labelFor(catalog, session.topic_id)} · Nivel {session.level}</h2>
+                <p><time dateTime={session.created_at}>{formatDate.format(new Date(session.created_at))}</time>
+                  {" · " + session.duration_seconds / 60 + " min"}</p>
+              </section>
+            ))}
           </div>
-          <div className="compare-actions"><p>Se comparan las cinco frases con las mismas versiones de evaluación.</p>
-            <button disabled={!left || !right || left === right}><Scale size={17} aria-hidden="true" />Comparar sesiones</button>
-          </div>
-        </form>
-        {more && <div className="pagination">{more}</div>}
-      </section>
-      {loading && !page && <p className="loading-line" role="status"><span className="spinner" />Cargando sesiones…</p>}
-      {!comparison && !error && !loading && <section className="comparison-placeholder">
-        <EmptyState Icon={AudioLines} title={items.length < 2 ? "Cada conversación es un punto de partida" : "Dos conversaciones, una nueva perspectiva"}>
-          <p>{items.length < 2 ? "Completa dos prácticas para comparar sus resultados por sonido." : "Selecciona dos sesiones y explora sus oportunidades evaluadas."}</p>
-          {items.length < 2 && <Link className="button secondary" to="/practica">Iniciar una práctica</Link>}
-        </EmptyState>
-      </section>}
-      {comparison && <section className="panel comparison" aria-live="polite">
-        <div className="table-scroll">
-          <table>
-            <caption><h2>Sonido a sonido</h2><p>Errores detectados por oportunidades evaluadas</p></caption>
-            <thead><tr><th scope="col">Sonido</th><th scope="col"><span className="comparison-dot left" />Sesión 1</th><th scope="col"><span className="comparison-dot right" />Sesión 2</th></tr></thead>
-            <tbody>{comparison.sounds.map((row) => <tr key={row.sound}>
-              <th scope="row"><span className="phoneme">/{row.sound}/</span></th>
-              <td><SoundCount counts={row.left} /></td><td><SoundCount counts={row.right} /></td>
-            </tr>)}</tbody>
-          </table>
-        </div>
-        <div className="comparison-limitations">{comparison.limitations.map((item) => <p key={item}>{item}</p>)}</div>
-      </section>}
+          <section className="comparison" aria-labelledby="resultado-comparacion">
+            <h2 id="resultado-comparacion">Resultados por sonido</h2>
+            <p className="muted">Errores detectados sobre las oportunidades evaluadas. Las unidades sin evaluar aparecen por separado.</p>
+            <div className="table-scroll" role="region" aria-label="Comparación por sonido" tabIndex={0}>
+              <table>
+                <thead><tr><th scope="col">Sonido</th><th scope="col">Sesión 1</th><th scope="col">Sesión 2</th></tr></thead>
+                <tbody>{result.comparison.sounds.map((row) => (
+                  <tr key={row.sound}>
+                    <th scope="row"><span className="phoneme">/{row.sound}/</span></th>
+                    <td><SoundCount counts={row.left} /></td><td><SoundCount counts={row.right} /></td>
+                  </tr>
+                ))}</tbody>
+              </table>
+            </div>
+            {result.comparison.limitations.length > 0 && (
+              <div className="report-limitations">{result.comparison.limitations.map((item) => <p key={item}>{item}</p>)}</div>
+            )}
+          </section>
+        </>
+      )}
     </div>
   );
 }

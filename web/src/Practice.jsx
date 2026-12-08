@@ -1,10 +1,10 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
-import { AudioLines, Check, Clock3, Headphones, Info, MessageCircle, Play, RotateCcw } from "lucide-react";
+import { Link, Navigate } from "react-router-dom";
+import { ArrowRight, AudioLines, ChevronDown, MessageCircle, RotateCcw } from "lucide-react";
 import { api, practicePath, reasonLabel } from "./api.js";
 import { conforms } from "./contract.js";
 import { FixtureStream, sampleWave } from "./fixture-stream.js";
-import { PageHeading, PracticeSteps, TopicIcon, topicDetails } from "./ui.jsx";
+import { AppLayout, TopicIcon, topicDetails } from "./ui.jsx";
 
 const stages = {
   acoustic: "Evaluando muestras",
@@ -12,7 +12,6 @@ const stages = {
   report: "Preparando el informe",
   cleanup: "Limpiando el audio temporal",
 };
-const levelNames = { A2: "Básico", B1: "Intermedio", B2: "Intermedio alto" };
 
 function RemainingTime({ endsAt }) {
   const [seconds, setSeconds] = useState(0);
@@ -26,7 +25,7 @@ function RemainingTime({ endsAt }) {
   return <time className="timer" aria-label="Tiempo restante">{minutes}:{String(seconds % 60).padStart(2, "0")}</time>;
 }
 
-export default function Practice({ catalog }) {
+export default function Practice({ catalog, scenario }) {
   const [selection, setSelection] = useState({ level: "A2", topic_id: "restaurant", duration_seconds: 300 });
   const [view, setView] = useState(null);
   const [turns, setTurns] = useState([]);
@@ -36,6 +35,7 @@ export default function Practice({ catalog }) {
   const [speaking, setSpeaking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const cancelDialog = useRef(null);
   const connection = useRef({ mounted: false, view: null, stream: null, audio: null });
 
   useEffect(() => {
@@ -182,181 +182,227 @@ export default function Practice({ catalog }) {
   }
 
   const phase = view?.status;
-  const finished = phase === "completed" || phase === "incomplete";
+  const active = Boolean(view && phase !== "completed" && phase !== "incomplete");
   const currentAnchor = catalog.anchors.find((phrase) =>
     !attempts.some((item) => item.phrase_id === phrase.id && item.status === "valid"));
   const lastAttempt = attempts.filter((attempt) => attempt.phrase_id === currentAnchor?.id).at(-1);
   const selectedTopic = catalog.topics.find((topic) => topic.id === selection.topic_id);
   const activeTopic = catalog.topics.find((topic) => topic.id === view?.topic_id);
-  const currentStage = Object.keys(stages).indexOf(stage);
+  const lastTurn = turns.at(-1);
+
+  function reset() {
+    const current = connection.current;
+    current.stream?.close();
+    current.stream = null;
+    current.view = null;
+    setView(null);
+    setError("");
+  }
+
+  if (phase === "completed") return <Navigate to={"/sesiones/" + view.id} replace />;
+
+  const sessionContext = active && (
+    <>
+      <span className="session-topic">{activeTopic?.label_es ?? view.topic_id} · {view.level}</span>
+      {phase === "conversation" && <RemainingTime endsAt={view.conversation_ends_at} />}
+    </>
+  );
 
   return (
-    <div className="practice-page">
+    <AppLayout
+      scenario={scenario}
+      className={!view ? "practice-content" : phase === "conversation" ? "conversation-content" : "focused-content"}
+      sessionContext={sessionContext}
+      sessionControls={active && (
+        <button className="text-button" disabled={busy} onClick={() => cancelDialog.current.showModal()}>
+          Cancelar práctica
+        </button>
+      )}
+    >
       {error && <p className="notice error" role="alert">{error}</p>}
-      {(!view || finished) && (
-        <>
-          {finished && (
-            <div className="notice finished-notice" role="status">
-              {phase === "completed" ? <><Check size={20} aria-hidden="true" /><span>Tu práctica está lista.
-                {" "}<Link to={"/sesiones/" + view.id}>Ver informe simulado</Link></span></>
-                : (reasonLabel[view.reason_code] ?? "La práctica quedó incompleta.")}
+
+      {!view && (
+        <form className="practice-setup" onSubmit={begin}>
+          <header className="setup-heading">
+            <h1>¿De qué hablamos hoy?</h1>
+            <p>Elige un escenario real para conversar en inglés con tu tutor de voz.</p>
+          </header>
+
+          <fieldset className="topic-grid" disabled={busy}>
+            <legend className="sr-only">Tema de conversación</legend>
+            {catalog.topics.map((topic) => (
+              <label key={topic.id} className="topic-option">
+                <input type="radio" name="topic" value={topic.id} checked={selection.topic_id === topic.id}
+                  onChange={() => setSelection({ ...selection, topic_id: topic.id })} />
+                <span><TopicIcon topicId={topic.id} /><strong>{topic.label_es}</strong></span>
+              </label>
+            ))}
+          </fieldset>
+          {selectedTopic && (
+            <div className="selected-topic">
+              <strong>Escenario · {selectedTopic.label_es}</strong>
+              <p>{topicDetails[selectedTopic.id]?.description}</p>
             </div>
           )}
-          <section className="practice-hero">
-            <div className="hero-copy">
-              <p className="eyebrow"><span className="tiny-wave" aria-hidden="true"><i /><i /><i /></span>DALE VOZ A TU INGLÉS</p>
-              <h1>Las conversaciones<br />abren <em>puertas.</em></h1>
-              <p>Un tema cotidiano, tu propio ritmo<br className="desktop-break" /> y un espacio para soltarte hablando.</p>
-              <a className="button hero-button" href="#preparar-practica"><MessageCircle size={17} aria-hidden="true" />Elige tu conversación</a>
-            </div>
-            <div className="hero-photo">
-              <img src="/images/practice-hero.png" alt="Estudiante practicando una conversación con auriculares" width="1536" height="1024" fetchPriority="high" />
-            </div>
-          </section>
-          <form id="preparar-practica" className="practice-setup" onSubmit={begin}>
-            <section className="topic-section">
-              <div className="section-heading"><div><h2>¿De qué hablamos hoy?</h2><p>Escoge un tema que te dé ganas de conversar.</p></div></div>
-              <fieldset className="topic-grid">
-                <legend className="sr-only">Tema de la práctica</legend>
-                {catalog.topics.map((topic) => (
-                  <label key={topic.id} className={"topic-card " + (selection.topic_id === topic.id ? "selected" : "")}>
-                    <input type="radio" name="topic" value={topic.id} checked={selection.topic_id === topic.id}
-                      onChange={() => setSelection({ ...selection, topic_id: topic.id })} />
-                    <span className="topic-card-top"><TopicIcon topicId={topic.id} /><span className="radio-indicator"><Check size={12} aria-hidden="true" /></span></span>
-                    <strong>{topic.label_es}</strong>
-                    <span className="topic-description">{topicDetails[topic.id]?.description}</span>
-                  </label>
-                ))}
-              </fieldset>
-              <div className="practice-tip"><Headphones size={19} aria-hidden="true" />
-                <p>Primero, conversa. Al terminar, revisa las observaciones de tu sesión.</p>
-              </div>
-            </section>
-            <aside className="session-config panel">
-              <h2>Hazla a tu medida</h2>
-              <fieldset className="level-picker">
-                <legend>Tu nivel de inglés</legend>
+
+          <div className="setup-controls">
+            <div className="setup-options">
+              <fieldset disabled={busy}>
+                <legend>Nivel</legend>
                 <div className="segmented">
-                  {catalog.levels.map((level) => <label key={level}>
-                    <input type="radio" name="level" value={level} checked={selection.level === level}
-                      onChange={() => setSelection({ ...selection, level })} />
-                    <span>{level}</span>
-                  </label>)}
-                </div>
-                <p className="field-hint">{levelNames[selection.level]}</p>
-              </fieldset>
-              <fieldset className="duration-picker">
-                <legend>¿Cuánto tiempo tienes?</legend>
-                <div className="duration-options">
-                  {[300, 600].map((duration) => <label key={duration}>
-                    <input type="radio" name="duration" value={duration} checked={selection.duration_seconds === duration}
-                      onChange={() => setSelection({ ...selection, duration_seconds: duration })} />
-                    <span><Clock3 size={16} aria-hidden="true" /><strong>{duration / 60} <small>min</small></strong></span>
-                  </label>)}
-                </div>
-              </fieldset>
-              <div className="selection-summary"><TopicIcon topicId={selection.topic_id} size={17} />
-                <span><strong>{selectedTopic.label_es}</strong><small>{selection.level} · {selection.duration_seconds / 60} minutos</small></span>
-              </div>
-              <button className="start-button" disabled={busy}>
-                {busy ? <span className="spinner" /> : <Play size={17} fill="currentColor" aria-hidden="true" />}
-                {busy ? "Preparando…" : "Iniciar práctica simulada"}
-              </button>
-              <p className="simulation-hint">Este recorrido utiliza audio de prueba.</p>
-            </aside>
-          </form>
-          <PracticeSteps />
-        </>
-      )}
-      {view && !finished && (
-        <>
-          <PageHeading title={phase === "anchors" ? "Dale un momento a tu pronunciación" : phase === "processing" ? "Tu conversación, en perspectiva" : "Es momento de conversar"}
-            description={(activeTopic?.label_es ?? "") + " · " + view.level}>
-            {phase === "conversation" && <RemainingTime endsAt={view.conversation_ends_at} />}
-          </PageHeading>
-          <PracticeSteps status={phase} />
-          {phase === "ready" && <div className="panel loading-line" role="status"><span className="spinner" />Abriendo el canal de práctica…</div>}
-          {phase === "conversation" && (
-            <div className="conversation-layout">
-              <section className="voice-studio">
-                <span className="studio-label">TU TUTOR DE INGLÉS</span>
-                <div className={"voice-orb " + (speaking ? "speaking" : "")}><AudioLines size={48} strokeWidth={1.2} aria-hidden="true" /></div>
-                <h2>{speaking ? "El tutor está respondiendo" : "Tu próxima idea, en inglés"}</h2>
-                <p>Pulsa el botón para enviar un turno simulado.</p>
-                <div className={"voice-wave " + (speaking ? "active" : "")} aria-hidden="true">
-                  {[12, 23, 34, 19, 41, 31, 49, 28, 37, 22, 32, 17, 10].map((height, index) =>
-                    <i key={index} style={{ height, animationDelay: (index * 0.08) + "s" }} />)}
-                </div>
-                <button disabled={busy} onClick={() => action(() => connection.current.stream.sendTurn())}>
-                  <MessageCircle size={18} aria-hidden="true" />Enviar turno simulado
-                </button>
-              </section>
-              <section className="panel transcript-panel">
-                <div className="section-heading"><h2>La conversación</h2><span className="muted">En inglés</span></div>
-                <div className="transcript" role="log" aria-label="Transcripción simulada" aria-live="polite">
-                  {turns.length === 0 && <div className="transcript-empty"><MessageCircle size={31} strokeWidth={1.3} aria-hidden="true" /><p>Todo empieza con una conversación.</p><small>Tus intervenciones aparecerán aquí.</small></div>}
-                  {turns.map((turn) => (
-                    <div key={turn.id} className={"chat-turn " + turn.speaker}>
-                      <strong>{turn.speaker === "student" ? "Tú" : "Tutor"}</strong>
-                      <p lang="en">{turn.text}</p>{turn.status === "interrupted" && <small>Interrumpido</small>}
-                    </div>
+                  {catalog.levels.map((level) => (
+                    <label key={level}>
+                      <input type="radio" name="level" value={level} checked={selection.level === level}
+                        onChange={() => setSelection({ ...selection, level })} />
+                      <span>{level}</span>
+                    </label>
                   ))}
                 </div>
-              </section>
+              </fieldset>
+              <fieldset disabled={busy}>
+                <legend>Duración de conversación</legend>
+                <div className="segmented">
+                  {[300, 600].map((duration) => (
+                    <label key={duration}>
+                      <input type="radio" name="duration" value={duration} checked={selection.duration_seconds === duration}
+                        onChange={() => setSelection({ ...selection, duration_seconds: duration })} />
+                      <span>{duration / 60} min</span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
             </div>
-          )}
-          {phase === "anchors" && (
-            <div className="anchor-layout">
-              <ol className="anchors panel" aria-label="Las cinco frases">
-                {catalog.anchors.map((phrase) => {
-                  const valid = attempts.some((item) => item.phrase_id === phrase.id && item.status === "valid");
-                  return <li key={phrase.id} className={valid ? "valid" : ""}
-                    aria-current={phrase.id === currentAnchor?.id ? "step" : undefined}>
-                    <span className="anchor-position">{valid ? <Check size={16} aria-hidden="true" /> : phrase.position}</span>
-                    <span lang="en">{phrase.text_en}</span>
-                  </li>;
-                })}
-              </ol>
-              <section className="panel anchor-focus">
-                <span className="eyebrow">FRASE {currentAnchor?.position ?? 5} DE 5</span>
-                <h2 lang="en">{currentAnchor?.text_en}</h2>
-                {currentAnchor && <audio controls preload="none" aria-label="Referencia sintética de la frase"
-                  src={"/api/v1/references/" + encodeURIComponent(currentAnchor.reference_audio_id)} />}
-                <p className="muted">Escucha la referencia y envía una muestra de prueba.</p>
-                {lastAttempt?.status === "invalid" && <p className="notice error" role="status">
-                  Muestra no evaluable. Te quedan {3 - lastAttempt.attempt_number} reintentos.
-                </p>}
-                <button disabled={busy || lastAttempt?.status === "pending" || !currentAnchor}
-                  onClick={() => sendAnchor(currentAnchor.id)}>
-                  <AudioLines size={18} aria-hidden="true" />{lastAttempt?.status === "pending" ? "Validando muestra…" : "Enviar muestra sintética"}
+            <div className="setup-action">
+              <div>
+                <span className="audio-mode"><AudioLines size={15} aria-hidden="true" />Audio simulado</span>
+                <button disabled={busy}>
+                  {busy ? "Preparando…" : "Comenzar práctica"}
+                  {busy ? <span className="spinner" aria-hidden="true" /> : <ArrowRight size={17} aria-hidden="true" />}
                 </button>
-              </section>
+              </div>
+              <p>La duración solo cubre la conversación. Después leerás cinco frases y recibirás un informe.</p>
             </div>
-          )}
-          {phase === "processing" && <section className="panel processing-panel">
-            <div className="processing-orb"><AudioLines size={38} strokeWidth={1.3} aria-hidden="true" /></div>
-            <h2>Cada detalle tiene su momento.</h2>
-            <p className="muted" role="status">{stages[stage] ?? "Preparando la evaluación…"}</p>
-            <ol className="processing-stages">
-              {Object.entries(stages).map(([key, label], index) => <li key={key} className={index < currentStage ? "done" : index === currentStage ? "current" : ""}>
-                {index < currentStage ? <Check size={16} aria-hidden="true" /> : index === currentStage ? <span className="spinner" /> : <span className="stage-dot" />}
-                {label}
-              </li>)}
-            </ol>
-          </section>}
-          {phase === "recoverable_error" && <section className="panel retry-panel" role="status">
-            <span className="empty-icon"><RotateCcw size={30} aria-hidden="true" /></span>
-            <h2>Probemos una vez más</h2>
-            <p>La operación simulada falló. Tienes un reintento disponible.</p>
-            {incident && <button disabled={busy} onClick={() => command("retry", { operation_id: incident.operation_id })}>
-              <RotateCcw size={17} aria-hidden="true" />Reintentar
-            </button>}
-          </section>}
-          <div className="practice-bottom"><p><Info size={16} aria-hidden="true" />Práctica con audio simulado</p>
-            <button className="text-button danger" disabled={busy} onClick={() => command("cancel")}>Cancelar práctica</button>
           </div>
+        </form>
+      )}
+
+      {phase === "ready" && (
+        <section className="support-state" role="status">
+          <span className="spinner" aria-hidden="true" />
+          <h1>Abriendo el canal de práctica…</h1>
+        </section>
+      )}
+
+      {phase === "conversation" && (
+        <>
+          <section className="voice-stage" aria-labelledby="voice-state">
+            <div className={"voice-wave" + (speaking ? " speaking" : "")} aria-hidden="true">
+              {[10, 16, 28, 43, 24, 53, 32, 60, 39, 49, 23, 33, 19, 26, 12].map((height, index) => (
+                <i key={index} style={{ height, animationDelay: (index * 0.08) + "s" }} />
+              ))}
+            </div>
+            <h1 id="voice-state" aria-live="polite">{speaking ? "El tutor está hablando" : "Tu turno"}</h1>
+            <p className="muted">Envía un turno simulado para continuar la conversación.</p>
+            <button disabled={busy} onClick={() => action(() => connection.current.stream.sendTurn())}>
+              <MessageCircle size={17} aria-hidden="true" />Enviar turno simulado
+            </button>
+            {lastTurn && (
+              <div className="last-turn">
+                <span>{lastTurn.speaker === "student" ? "Tú" : "Tutor"} · Último turno</span>
+                <blockquote lang="en">“{lastTurn.text}”</blockquote>
+              </div>
+            )}
+          </section>
+          <details className="transcript-section">
+            <summary>Transcripción <ChevronDown size={17} aria-hidden="true" /></summary>
+            <div className="transcript" role="log" aria-label="Transcripción en inglés">
+              {turns.length === 0 && <p className="muted">Los turnos aparecerán aquí durante la práctica.</p>}
+              {turns.map((turn) => (
+                <div key={turn.id} className="transcript-turn">
+                  <p><strong>{turn.speaker === "student" ? "Tú" : "Tutor"}</strong>
+                    {turn.status === "interrupted" && <small>Interrumpido</small>}</p>
+                  <p lang="en">{turn.text}</p>
+                </div>
+              ))}
+            </div>
+          </details>
         </>
       )}
-    </div>
+
+      {phase === "anchors" && currentAnchor && (
+        <section className="reading-stage" aria-label="Lectura en voz alta">
+          <div className="reading-progress">
+            <div aria-hidden="true">{catalog.anchors.map((phrase) => (
+              <i key={phrase.id} className={phrase.position <= currentAnchor.position ? "reached" : undefined} />
+            ))}</div>
+            <p role="status">Frase {currentAnchor.position} de {catalog.anchors.length}</p>
+          </div>
+          <div className="phrase-card">
+            <h1 lang="en">{currentAnchor.text_en}</h1>
+            <div className="audio-player" key={currentAnchor.id}>
+              <span>Escuchar referencia</span>
+              <audio controls preload="none" aria-label="Referencia de prueba"
+                src={"/api/v1/references/" + encodeURIComponent(currentAnchor.reference_audio_id)} />
+            </div>
+          </div>
+          <button disabled={busy || lastAttempt?.status === "pending"} onClick={() => sendAnchor(currentAnchor.id)}>
+            <AudioLines size={17} aria-hidden="true" />
+            {lastAttempt?.status === "pending" ? "Validando muestra…" : "Enviar muestra sintética"}
+          </button>
+          {lastAttempt?.status === "invalid" ? (
+            <p className="notice error" role="status">
+              Muestra no evaluable. {lastAttempt.attempt_number < 3
+                ? "Repeticiones disponibles: " + (3 - lastAttempt.attempt_number) + "."
+                : "Se agotaron las repeticiones."}
+            </p>
+          ) : <p className="muted reading-hint">Puedes repetir hasta dos veces si una muestra no se puede evaluar.</p>}
+        </section>
+      )}
+
+      {(phase === "processing" || (phase === "anchors" && !currentAnchor)) && (
+        <section className="support-state" role="status">
+          <span className="spinner large" aria-hidden="true" />
+          <h1>Preparando tu informe</h1>
+          <p>{stages[stage] ?? "Estamos reuniendo las observaciones de tu práctica."}</p>
+        </section>
+      )}
+
+      {phase === "recoverable_error" && (
+        <section className="support-state" role="status">
+          <h1>Algo falló durante la práctica</h1>
+          <p>Puedes reintentar la operación una vez.</p>
+          {incident && (
+            <button disabled={busy} onClick={() => command("retry", { operation_id: incident.operation_id })}>
+              <RotateCcw size={17} aria-hidden="true" />Reintentar
+            </button>
+          )}
+        </section>
+      )}
+
+      {phase === "incomplete" && (
+        <section className="support-state">
+          <h1>Práctica incompleta</h1>
+          <p>{reasonLabel[view.reason_code] ?? "La práctica terminó antes de que se generara el informe."}</p>
+          <div className="actions">
+            <button onClick={reset}>Comenzar otra práctica</button>
+            <Link className="button secondary" to="/sesiones">Ver historial</Link>
+          </div>
+        </section>
+      )}
+
+      {active && (
+        <dialog ref={cancelDialog} aria-labelledby="cancel-title" aria-describedby="cancel-description">
+          <h2 id="cancel-title">¿Cancelar la práctica?</h2>
+          <p id="cancel-description">La sesión quedará incompleta y tendrás que iniciar otra práctica.</p>
+          <form className="actions" method="dialog">
+            <button className="secondary" autoFocus>Seguir practicando</button>
+            <button className="danger" type="button" disabled={busy} onClick={() => {
+              cancelDialog.current.close();
+              command("cancel");
+            }}>Cancelar práctica</button>
+          </form>
+        </dialog>
+      )}
+    </AppLayout>
   );
 }
