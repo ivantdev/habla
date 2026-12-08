@@ -1,22 +1,32 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Link, Navigate } from "react-router-dom";
-import { ArrowRight, AudioLines, ChevronDown, MessageCircle, RotateCcw } from "lucide-react";
+import { ArrowRight, AudioLines, ChevronDown, MessageCircle, Mic, RotateCcw } from "lucide-react";
 import { api, practicePath, reasonLabel } from "./api.js";
 import { conforms } from "./contract.js";
-import { FixtureStream, sampleWave } from "./fixture-stream.js";
+import { FixtureStream } from "./fixture-stream.js";
+import { Microphone } from "./microphone.js";
 import { AppLayout, TopicIcon, topicDetails } from "./ui.jsx";
 
-const stages = {
-  acoustic: "Evaluando muestras",
-  linguistic: "Revisando la transcripción",
-  report: "Preparando el informe",
-  cleanup: "Limpiando el audio temporal",
+const micLabels = {
+  off: "Un momento…",
+  tutor: "El tutor está hablando",
+  listening: "Tu turno: habla cuando quieras",
+  speaking: "Te escucho…",
+  waiting: "El tutor está pensando…",
 };
+const topicStatus = { pending: "Pendiente", active: "Ahora", achieved: "Logrado", review: "Para repasar" };
+const categoryName = { grammar: "Gramática", vocabulary: "Vocabulario" };
 
-function RemainingTime({ endsAt }) {
+function RemainingTime({ endsAt, onEnd }) {
   const [seconds, setSeconds] = useState(0);
+  const ended = useRef(onEnd);
+  ended.current = onEnd;
   useEffect(() => {
-    const update = () => setSeconds(Math.max(0, Math.ceil((Date.parse(endsAt) - Date.now()) / 1000)));
+    const update = () => {
+      const left = Math.max(0, Math.ceil((Date.parse(endsAt) - Date.now()) / 1000));
+      setSeconds(left);
+      if (left === 0) ended.current?.();
+    };
     update();
     const timer = setInterval(update, 250);
     return () => clearInterval(timer);
@@ -25,24 +35,77 @@ function RemainingTime({ endsAt }) {
   return <time className="timer" aria-label="Tiempo restante">{minutes}:{String(seconds % 60).padStart(2, "0")}</time>;
 }
 
-export default function Practice({ catalog, scenario }) {
+function Ipa({ value }) {
+  return value ? <span className="ipa" lang="und">/{value}/</span> : <span className="muted">—</span>;
+}
+
+// Lo que oye el reconocedor fonético (D-21). No es una nota ni un diagnóstico validado.
+function PhoneticsPanel({ live, words }) {
+  return (
+    <section className="phonetics" aria-labelledby="phonetics-title">
+      <h2 id="phonetics-title">Lo que oye el reconocedor</h2>
+      <p className="muted">Fonemas (IPA) detectados mientras hablas. Es una ayuda para practicar, no una nota ni un diagnóstico.</p>
+      <p className="ipa-band" aria-live="off"><Ipa value={live} /></p>
+      {words?.length > 0 && (
+        <ul className="ipa-words" aria-label="Fonemas por palabra del último turno">
+          {words.map((word, index) => (
+            <li key={index} className={word.differences ? "differs" : undefined}>
+              <strong lang="en">{word.word}</strong>
+              <span>Oído <Ipa value={word.heard} /></span>
+              {word.expected && <span>Esperado <Ipa value={word.expected} /></span>}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function TopicCard({ topic, index }) {
+  return (
+    <li className={"topic-card " + topic.status} aria-current={topic.status === "active" ? "step" : undefined}>
+      <div className="topic-card-head">
+        <span>Tema {index + 1} · {categoryName[topic.category]}</span>
+        <span className={"status-badge " + (topic.status === "achieved" ? "complete" : "pending")}>{topicStatus[topic.status]}</span>
+      </div>
+      <div className="report-quote"><strong>Dijiste</strong><blockquote lang="en">“{topic.student_quote}”</blockquote></div>
+      <div className="report-quote correct"><strong>Repite</strong><blockquote lang="en">“{topic.correction_en}”</blockquote></div>
+      <p>{topic.explanation_es}</p>
+      {topic.last_attempt && (
+        <p className="attempt">Tu intento ({topic.attempts} de 2): <span lang="en">“{topic.last_attempt}”</span></p>
+      )}
+      {topic.hint_en && topic.status !== "achieved" && <p className="hint" lang="en">{topic.hint_en}</p>}
+      {topic.phonetics && (
+        <p className="ipa-line">Oído <Ipa value={topic.phonetics.heard} />
+          {topic.phonetics.expected && <> · esperado <Ipa value={topic.phonetics.expected} /></>}</p>
+      )}
+    </li>
+  );
+}
+
+export default function Practice({ catalog, scenario, mode, simulation }) {
+  const real = mode === "real";
   const [selection, setSelection] = useState({ level: "A2", topic_id: "restaurant", duration_seconds: 300 });
   const [view, setView] = useState(null);
   const [turns, setTurns] = useState([]);
-  const [attempts, setAttempts] = useState([]);
   const [incident, setIncident] = useState(null);
-  const [stage, setStage] = useState(null);
   const [speaking, setSpeaking] = useState(false);
+  const [timeUp, setTimeUp] = useState(false);
+  const [micState, setMicState] = useState("off");
+  const [live, setLive] = useState(null);
+  const [phonetics, setPhonetics] = useState(null);
+  const [correction, setCorrection] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const cancelDialog = useRef(null);
-  const connection = useRef({ mounted: false, view: null, stream: null, audio: null });
+  const connection = useRef({ mounted: false, view: null, stream: null, audio: null, mic: null });
 
   useEffect(() => {
     const current = connection.current;
     current.mounted = true;
     return () => {
       current.mounted = false;
+      current.mic?.stop();
       current.stream?.close();
       current.audio?.close().catch(() => {});
     };
@@ -59,19 +122,6 @@ export default function Practice({ catalog, scenario }) {
     if (connection.current.view?.id === id) apply(await api(practicePath(id), "Practice"));
   }
 
-  async function refreshAttempts(id) {
-    const list = await api(`${practicePath(id)}/anchor-attempts`, "AttemptList");
-    if (connection.current.mounted && connection.current.view?.id === id) {
-      setAttempts((prior) => {
-        const known = new Map(prior.map((item) => [item.id, item]));
-        for (const item of list.items) {
-          if (!known.has(item.id) || known.get(item.id).status === "pending") known.set(item.id, item);
-        }
-        return [...known.values()];
-      });
-    }
-  }
-
   function streamEvent(id, event) {
     if (connection.current.view?.id !== id || !connection.current.mounted) return;
     const { type, payload } = event;
@@ -84,16 +134,22 @@ export default function Practice({ catalog, scenario }) {
         const updated = prior.filter((turn) => turn.id !== payload.id);
         return [...updated, payload].sort((left, right) => left.sequence - right.sequence);
       });
-    } else if (type === "anchor.validated") {
-      refreshAttempts(id).catch((error) => setError(error.message));
     } else if (type === "practice.error") {
       setIncident(payload.retryable ? payload : null);
-    } else if (type === "processing.updated") {
-      setStage(payload.stage);
+      connection.current.mic?.release();
     } else if (type === "tutor.audio_started") {
       setSpeaking(true);
+      connection.current.mic?.release();
     } else if (type === "tutor.audio_ended" || type === "tutor.interrupted") {
       setSpeaking(false);
+    } else if (type === "student.turn_discarded") {
+      connection.current.mic?.release();
+    } else if (type === "phonetics.partial") {
+      setLive(payload.ipa);
+    } else if (type === "phonetics.turn" && payload.words?.every((word) => conforms("PhoneticWord", word))) {
+      setPhonetics(payload.words);
+    } else if (type === "correction.updated" && conforms("CorrectionState", payload)) {
+      setCorrection(payload);
     }
   }
 
@@ -126,10 +182,12 @@ export default function Practice({ catalog, scenario }) {
       }
       current.view = created;
       setTurns([]);
-      setAttempts([]);
       setIncident(null);
-      setStage(null);
       setSpeaking(false);
+      setTimeUp(false);
+      setLive(null);
+      setPhonetics(null);
+      setCorrection(null);
       apply(created);
       try {
         const stream = new FixtureStream(
@@ -142,12 +200,24 @@ export default function Practice({ catalog, scenario }) {
         );
         current.stream = stream;
         await stream.ready;
+        if (real) {
+          const mic = new Microphone(current.audio, stream, (state) => current.mounted && setMicState(state));
+          try {
+            await mic.start();
+          } catch {
+            mic.stop();
+            throw new Error("No se pudo usar el micrófono. Revisa el permiso del navegador e inténtalo de nuevo.");
+          }
+          current.mic = mic;
+        }
         if (current.mounted) {
           apply(await api(`${practicePath(created.id)}/start`, "Practice", {
             method: "POST", body: { state_version: created.state_version },
           }));
         }
       } catch (error) {
+        current.mic?.stop();
+        current.mic = null;
         current.stream?.close();
         await api(`${practicePath(created.id)}/cancel`, "Operation", {
           method: "POST", body: { state_version: current.view.state_version },
@@ -168,30 +238,28 @@ export default function Practice({ catalog, scenario }) {
     });
   }
 
-  function sendAnchor(phraseId) {
-    action(async () => {
-      const current = connection.current.view;
-      const form = new FormData();
-      form.set("phrase_id", phraseId);
-      form.set("state_version", current.state_version);
-      form.set("audio", sampleWave(), "muestra.wav");
-      await api(`${practicePath(current.id)}/anchor-attempts`, "AnchorAttempt", { method: "POST", body: form });
-      await refreshAttempts(current.id);
-      await refresh(current.id);
-    });
-  }
-
   const phase = view?.status;
   const active = Boolean(view && phase !== "completed" && phase !== "incomplete");
-  const currentAnchor = catalog.anchors.find((phrase) =>
-    !attempts.some((item) => item.phrase_id === phrase.id && item.status === "valid"));
-  const lastAttempt = attempts.filter((attempt) => attempt.phrase_id === currentAnchor?.id).at(-1);
   const selectedTopic = catalog.topics.find((topic) => topic.id === selection.topic_id);
   const activeTopic = catalog.topics.find((topic) => topic.id === view?.topic_id);
   const lastTurn = turns.at(-1);
+  const canSpeak = (phase === "conversation" && !timeUp) || (phase === "correction" && correction?.active != null);
+
+  useEffect(() => {
+    connection.current.mic?.setEnabled(canSpeak);
+  }, [canSpeak]);
+
+  useEffect(() => {
+    if (phase === "completed" || phase === "incomplete") {
+      connection.current.mic?.stop();
+      connection.current.mic = null;
+    }
+  }, [phase]);
 
   function reset() {
     const current = connection.current;
+    current.mic?.stop();
+    current.mic = null;
     current.stream?.close();
     current.stream = null;
     current.view = null;
@@ -199,18 +267,21 @@ export default function Practice({ catalog, scenario }) {
     setError("");
   }
 
-  if (phase === "completed") return <Navigate to={"/sesiones/" + view.id} replace />;
+  if (phase === "completed" && !correction) return <Navigate to={"/sesiones/" + view.id} replace />;
+  const voiceLabel = real ? micLabels[micState] : speaking ? "El tutor está hablando" : "Tu turno";
 
   const sessionContext = active && (
     <>
       <span className="session-topic">{activeTopic?.label_es ?? view.topic_id} · {view.level}</span>
-      {phase === "conversation" && <RemainingTime endsAt={view.conversation_ends_at} />}
+      {phase === "conversation" && <RemainingTime endsAt={view.conversation_ends_at} onEnd={() => setTimeUp(true)} />}
+      {phase === "correction" && <span className="session-topic">Corrección</span>}
     </>
   );
 
   return (
     <AppLayout
       scenario={scenario}
+      simulation={simulation}
       className={!view ? "practice-content" : phase === "conversation" ? "conversation-content" : "focused-content"}
       sessionContext={sessionContext}
       sessionControls={active && (
@@ -274,13 +345,15 @@ export default function Practice({ catalog, scenario }) {
             </div>
             <div className="setup-action">
               <div>
-                <span className="audio-mode"><AudioLines size={15} aria-hidden="true" />Audio simulado</span>
+                <span className="audio-mode">{real
+                  ? <><Mic size={15} aria-hidden="true" />Micrófono</>
+                  : <><AudioLines size={15} aria-hidden="true" />Audio simulado</>}</span>
                 <button disabled={busy}>
                   {busy ? "Preparando…" : "Comenzar práctica"}
                   {busy ? <span className="spinner" aria-hidden="true" /> : <ArrowRight size={17} aria-hidden="true" />}
                 </button>
               </div>
-              <p>La duración solo cubre la conversación. Después leerás cinco frases y recibirás un informe.</p>
+              <p>La duración solo cubre la conversación. Después repasarás con el tutor tres temas de gramática y vocabulario.</p>
             </div>
           </div>
         </form>
@@ -296,16 +369,24 @@ export default function Practice({ catalog, scenario }) {
       {phase === "conversation" && (
         <>
           <section className="voice-stage" aria-labelledby="voice-state">
-            <div className={"voice-wave" + (speaking ? " speaking" : "")} aria-hidden="true">
+            <div className={"voice-wave" + (speaking || micState === "speaking" ? " speaking" : "")} aria-hidden="true">
               {[10, 16, 28, 43, 24, 53, 32, 60, 39, 49, 23, 33, 19, 26, 12].map((height, index) => (
                 <i key={index} style={{ height, animationDelay: (index * 0.08) + "s" }} />
               ))}
             </div>
-            <h1 id="voice-state" aria-live="polite">{speaking ? "El tutor está hablando" : "Tu turno"}</h1>
-            <p className="muted">Envía un turno simulado para continuar la conversación.</p>
-            <button disabled={busy} onClick={() => action(() => connection.current.stream.sendTurn())}>
-              <MessageCircle size={17} aria-hidden="true" />Enviar turno simulado
-            </button>
+            <h1 id="voice-state" aria-live="polite">{timeUp ? "Se acabó el tiempo" : voiceLabel}</h1>
+            {timeUp ? (
+              <p className="notice" role="status">El tutor se despide y después pasamos a la corrección de gramática y vocabulario.</p>
+            ) : real ? (
+              <p className="muted">Habla en inglés. El turno termina cuando haces una pausa.</p>
+            ) : (
+              <>
+                <p className="muted">Envía un turno simulado para continuar la conversación.</p>
+                <button disabled={busy} onClick={() => action(() => connection.current.stream.sendTurn())}>
+                  <MessageCircle size={17} aria-hidden="true" />Enviar turno simulado
+                </button>
+              </>
+            )}
             {lastTurn && (
               <div className="last-turn">
                 <span>{lastTurn.speaker === "student" ? "Tú" : "Tutor"} · Último turno</span>
@@ -313,6 +394,7 @@ export default function Practice({ catalog, scenario }) {
               </div>
             )}
           </section>
+          <PhoneticsPanel live={live} words={phonetics} />
           <details className="transcript-section">
             <summary>Transcripción <ChevronDown size={17} aria-hidden="true" /></summary>
             <div className="transcript" role="log" aria-label="Transcripción en inglés">
@@ -329,41 +411,55 @@ export default function Practice({ catalog, scenario }) {
         </>
       )}
 
-      {phase === "anchors" && currentAnchor && (
-        <section className="reading-stage" aria-label="Lectura en voz alta">
-          <div className="reading-progress">
-            <div aria-hidden="true">{catalog.anchors.map((phrase) => (
-              <i key={phrase.id} className={phrase.position <= currentAnchor.position ? "reached" : undefined} />
-            ))}</div>
-            <p role="status">Frase {currentAnchor.position} de {catalog.anchors.length}</p>
-          </div>
-          <div className="phrase-card">
-            <h1 lang="en">{currentAnchor.text_en}</h1>
-            <div className="audio-player" key={currentAnchor.id}>
-              <span>Escuchar referencia</span>
-              <audio controls preload="none" aria-label="Referencia de prueba"
-                src={"/api/v1/references/" + encodeURIComponent(currentAnchor.reference_audio_id)} />
-            </div>
-          </div>
-          <button disabled={busy || lastAttempt?.status === "pending"} onClick={() => sendAnchor(currentAnchor.id)}>
-            <AudioLines size={17} aria-hidden="true" />
-            {lastAttempt?.status === "pending" ? "Validando muestra…" : "Enviar muestra sintética"}
-          </button>
-          {lastAttempt?.status === "invalid" ? (
-            <p className="notice error" role="status">
-              Muestra no evaluable. {lastAttempt.attempt_number < 3
-                ? "Repeticiones disponibles: " + (3 - lastAttempt.attempt_number) + "."
-                : "Se agotaron las repeticiones."}
-            </p>
-          ) : <p className="muted reading-hint">Puedes repetir hasta dos veces si una muestra no se puede evaluar.</p>}
+      {phase === "correction" && !correction && (
+        <section className="support-state" role="status">
+          <span className="spinner large" aria-hidden="true" />
+          <h1>Pasamos a la corrección de gramática y vocabulario</h1>
+          <p>Estamos eligiendo tres temas de tu conversación para practicarlos.</p>
         </section>
       )}
 
-      {(phase === "processing" || (phase === "anchors" && !currentAnchor)) && (
-        <section className="support-state" role="status">
-          <span className="spinner large" aria-hidden="true" />
-          <h1>Preparando tu informe</h1>
-          <p>{stages[stage] ?? "Estamos reuniendo las observaciones de tu práctica."}</p>
+      {phase === "correction" && correction && (
+        <section className="correction-stage" aria-labelledby="correction-title">
+          <header>
+            <h1 id="correction-title">Corrección de gramática y vocabulario</h1>
+            <p className="muted">{correction.topics.length > 0
+              ? "Escucha al tutor y repite la frase correcta. Tienes dos intentos por tema."
+              : "No encontramos errores para practicar en esta conversación."}</p>
+            <p className="mic-state" role="status">
+              <span className={"voice-dot" + (speaking || micState === "speaking" ? " speaking" : "")} aria-hidden="true" />
+              {real ? micLabels[micState] : speaking ? "El tutor está hablando" : "Tu turno"}
+            </p>
+            {!real && correction.active != null && (
+              <button disabled={busy || speaking} onClick={() => action(() => connection.current.stream.sendTurn())}>
+                <MessageCircle size={17} aria-hidden="true" />Enviar repetición simulada
+              </button>
+            )}
+          </header>
+          <ol className="topic-cards">
+            {correction.topics.map((topic, index) => <TopicCard key={topic.id} topic={topic} index={index} />)}
+          </ol>
+          {live && correction.active != null && <PhoneticsPanel live={live} />}
+        </section>
+      )}
+
+      {phase === "completed" && correction && (
+        <section className="correction-stage final-stage" aria-labelledby="final-title">
+          <header>
+            <h1 id="final-title">Práctica terminada</h1>
+            <p className="muted">{correction.topics.length > 0
+              ? "Este es el resumen de los temas que repasaste. Los que quedaron para repasar aparecen también en tu informe."
+              : "No hubo temas de gramática ni vocabulario para repasar en esta conversación."}</p>
+          </header>
+          {correction.topics.length > 0 && (
+            <ol className="topic-cards">
+              {correction.topics.map((topic, index) => <TopicCard key={topic.id} topic={topic} index={index} />)}
+            </ol>
+          )}
+          <div className="actions">
+            <button onClick={reset}>Nueva práctica</button>
+            <Link className="button secondary" to={"/sesiones/" + view.id}>Ver informe</Link>
+          </div>
         </section>
       )}
 

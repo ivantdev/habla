@@ -18,7 +18,7 @@ export function TopicIcon({ topicId, size = 22 }) {
   return <Icon size={size} strokeWidth={1.7} aria-hidden="true" />;
 }
 
-export function AppLayout({ children, className = "", sessionContext, sessionControls, scenario }) {
+export function AppLayout({ children, className = "", sessionContext, sessionControls, scenario, simulation = false }) {
   const { pathname } = useLocation();
   const wordmark = <><AudioLines size={23} strokeWidth={2} aria-hidden="true" />¡Habla!</>;
 
@@ -42,7 +42,7 @@ export function AppLayout({ children, className = "", sessionContext, sessionCon
           )}
           <div className="topbar-actions">
             {sessionControls}
-            <span className="simulation-tag"><FlaskConical size={15} aria-hidden="true" />Modo de prueba</span>
+            {simulation && <span className="simulation-tag"><FlaskConical size={15} aria-hidden="true" />Modo de prueba</span>}
           </div>
         </div>
       </header>

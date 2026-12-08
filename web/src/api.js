@@ -36,6 +36,7 @@ export const statusLabel = {
   ready: "Lista",
   conversation: "Conversación",
   anchors: "Frases ancla",
+  correction: "Corrección",
   processing: "Procesando",
   recoverable_error: "Reintento disponible",
   completed: "Completada",

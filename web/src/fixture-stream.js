@@ -1,4 +1,5 @@
-// Señal sintética y reproducción del perfil del spike. Sin permisos de micrófono.
+// Canal C-04 de la práctica: eventos, reproducción del tutor y turnos del estudiante. Los turnos pueden ser
+// sintéticos (modos fixture y demo) o del micrófono (`beginTurn`, `sendFrame`, `endTurn`; ver microphone.js).
 import { ApiError, practicePath } from "./api.js";
 import { conforms } from "./contract.js";
 
@@ -94,7 +95,7 @@ export class FixtureStream {
           this.generation.ended = true;
         } else if (event.type === "tutor.interrupted" && event.payload.generation_id === this.generation?.generation_id) {
           this.stopAudio();
-        } else if (event.type === "practice.state_changed" && event.payload.status !== "conversation") {
+        } else if (event.type === "practice.state_changed" && !["conversation", "correction"].includes(event.payload.status)) {
           this.stopAudio();
         }
         onEvent(event);
@@ -109,7 +110,7 @@ export class FixtureStream {
     }));
   }
 
-  sendTurn() {
+  beginTurn() {
     if (this.socket.readyState !== WebSocket.OPEN || !this.streamId) {
       throw new ApiError("CHANNEL_CLOSED", "Se cerró el canal de la práctica.");
     }
@@ -123,20 +124,42 @@ export class FixtureStream {
       turn_id: turnId, client_offset_ms: 0, interrupted_generation_id: previous?.generation_id ?? null,
       heard_until_ms: previous ? heard : null,
     });
-    const count = 8;
-    for (let seq = 0; seq < count; seq++) {
-      const buffer = new ArrayBuffer(headerBytes + frameBytes);
-      const view = new DataView(buffer);
-      const bytes = new Uint8Array(buffer);
-      view.setUint8(0, 1);
-      view.setUint8(1, 1);
-      view.setUint32(4, seq, true);
-      bytes.set(uuidBytes(this.streamId), 8);
-      bytes.set(uuidBytes(turnId), 24);
-      writeTone(view, headerBytes, frameBytes / 2, 16000, seq * frameBytes / 2);
-      this.socket.send(buffer);
+    return turnId;
+  }
+
+  // `pcm`: 640 bytes de PCM s16le mono a 16 kHz (20 ms). Si se omite, envía un tono sintético.
+  sendFrame(turnId, seq, pcm = null) {
+    if (this.socket.readyState !== WebSocket.OPEN) return;
+    const buffer = new ArrayBuffer(headerBytes + frameBytes);
+    const view = new DataView(buffer);
+    const bytes = new Uint8Array(buffer);
+    view.setUint8(0, 1);
+    view.setUint8(1, 1);
+    view.setUint32(4, seq, true);
+    bytes.set(uuidBytes(this.streamId), 8);
+    bytes.set(uuidBytes(turnId), 24);
+    if (pcm) bytes.set(new Uint8Array(pcm), headerBytes);
+    else writeTone(view, headerBytes, frameBytes / 2, 16000, seq * frameBytes / 2);
+    this.socket.send(buffer);
+  }
+
+  endTurn(turnId, lastSeq) {
+    if (this.socket.readyState === WebSocket.OPEN) {
+      this.event("student.turn_ended", { turn_id: turnId, last_chunk_seq: lastSeq });
     }
-    this.event("student.turn_ended", { turn_id: turnId, last_chunk_seq: count - 1 });
+  }
+
+  sendTurn() {
+    const turnId = this.beginTurn();
+    const count = 8;
+    for (let seq = 0; seq < count; seq++) this.sendFrame(turnId, seq);
+    this.endTurn(turnId, count - 1);
+  }
+
+  // El tutor suena o le queda audio en cola. El micrófono no escucha mientras tanto (semidúplex).
+  tutorPlaying() {
+    const generation = this.generation;
+    return Boolean(this.audio && generation && (!generation.ended || this.audio.currentTime < (generation.next ?? 0) + 0.15));
   }
 
   playFrame(data) {

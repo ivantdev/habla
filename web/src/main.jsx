@@ -10,15 +10,12 @@ import "@fontsource-variable/source-sans-3";
 import "./style.css";
 
 const scenarios = {
-  anchor_invalid: "Muestra no evaluable",
-  anchor_fail_once: "Fallo recuperable del validador",
   asr_fail_once: "Fallo recuperable de reconocimiento",
   tutor_fail_once: "Fallo recuperable del tutor",
   tts_fail_once: "Fallo recuperable de síntesis",
   report_fail_once: "Fallo recuperable del informe",
   report_unavailable: "Fallo persistente del informe",
   commit_fail_once: "Fallo al publicar",
-  slow_evaluation: "Evaluación lenta",
 };
 
 function App() {
@@ -56,8 +53,10 @@ function App() {
   const scenario = scenarios[health.scenario];
   return (
     <Routes>
-      <Route path="/practica" element={<Practice catalog={catalog} scenario={scenario} />} />
-      <Route element={<AppLayout scenario={scenario}><Outlet /></AppLayout>}>
+      <Route path="/practica" element={
+        <Practice catalog={catalog} scenario={scenario} mode={health.mode} simulation={health.simulation} />
+      } />
+      <Route element={<AppLayout scenario={scenario} simulation={health.simulation}><Outlet /></AppLayout>}>
         <Route path="/sesiones" element={<History catalog={catalog} />} />
         <Route path="/sesiones/:id" element={<Session catalog={catalog} />} />
         <Route path="/comparar" element={<Compare catalog={catalog} />} />

@@ -549,3 +549,60 @@ td { width: 40%; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* MVP D-21: fonética en vivo, corrección guiada y cierre. Reutiliza los tokens de Stitch. */
+.ipa { font-family: "Charis SIL", "Doulos SIL", "Noto Sans", system-ui, sans-serif; letter-spacing: .02em; }
+.phonetics {
+  width: min(100%, 42rem);
+  margin: 0 auto 1rem;
+  padding: 1.1rem 1.25rem;
+  border: 1px solid var(--line);
+  border-radius: .75rem;
+  background: var(--paper);
+}
+.phonetics h2 { font-size: 1.0625rem; }
+.phonetics > .muted { margin-top: .2rem; font-size: .875rem; }
+.ipa-band {
+  min-height: 2.6rem;
+  margin-top: .75rem;
+  padding: .45rem .75rem;
+  overflow-x: auto;
+  border-radius: .5rem;
+  background: var(--surface);
+  font-size: 1.35rem;
+  white-space: nowrap;
+}
+.ipa-words { display: flex; flex-wrap: wrap; gap: .5rem; margin: .75rem 0 0; padding: 0; list-style: none; }
+.ipa-words li {
+  display: grid;
+  gap: .1rem;
+  padding: .4rem .6rem;
+  border: 1px solid var(--line);
+  border-radius: .5rem;
+  font-size: .8125rem;
+  color: var(--muted);
+}
+.ipa-words li strong { color: #1a1b23; font-size: .9375rem; }
+.ipa-words li.differs { border-color: #e7b46a; background: #fff8ec; }
+.correction-stage { width: min(100%, 46rem); margin-inline: auto; }
+.correction-stage > header { display: grid; gap: .6rem; justify-items: start; margin-bottom: 1.25rem; }
+.mic-state { display: inline-flex; align-items: center; gap: .5rem; font-weight: 650; color: var(--selection-ink); }
+.voice-dot { width: .7rem; height: .7rem; border-radius: 50%; background: #8497d6; }
+.voice-dot.speaking { background: var(--primary); animation: voice-level .8s ease-in-out infinite alternate; }
+.topic-cards { display: grid; gap: 1rem; margin: 0 0 1.25rem; padding: 0; list-style: none; }
+.topic-card {
+  display: grid;
+  gap: .8rem;
+  padding: 1.25rem;
+  border: 1px solid var(--line);
+  border-radius: .75rem;
+  background: var(--paper);
+}
+.topic-card.pending { opacity: .7; }
+.topic-card.active { border-color: var(--primary); box-shadow: 0 0 0 3px var(--selection); }
+.topic-card-head { display: flex; justify-content: space-between; gap: .75rem; color: var(--muted); font-size: .875rem; font-weight: 650; }
+.report-quote.correct { border-left-color: var(--primary); }
+.report-quote.correct blockquote { font-weight: 650; }
+.topic-card .attempt, .topic-card .ipa-line { color: var(--muted); font-size: .9375rem; }
+.topic-card .hint { padding: .45rem .7rem; border-radius: .5rem; background: #fff8ec; }
+.final-stage .actions { margin-top: .5rem; }

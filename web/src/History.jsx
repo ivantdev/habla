@@ -6,7 +6,7 @@ import { EmptyState, PageHeading, StatusBadge } from "./ui.jsx";
 
 const formatDate = new Intl.DateTimeFormat("es", { dateStyle: "medium", timeStyle: "short" });
 const categories = {
-  pronunciation: { name: "Pronunciación", id: "pronunciacion", description: "Evaluada a partir de las cinco frases de lectura." },
+  pronunciation: { name: "Pronunciación", id: "pronunciacion", description: "Este MVP no la evalúa: la fonética en vivo solo muestra lo que oye el reconocedor." },
   grammar: { name: "Gramática", id: "gramatica", description: "Observaciones basadas en la transcripción." },
   vocabulary: { name: "Vocabulario", id: "vocabulario", description: "Uso de palabras y expresiones en la conversación." },
 };
@@ -243,8 +243,18 @@ export function Session({ catalog }) {
                         <blockquote lang="en">“{quote}”</blockquote>
                       </div>
                     )}
+                    {item.correction_en && (
+                      <div className="report-quote correct">
+                        <strong>Forma correcta</strong>
+                        <blockquote lang="en">“{item.correction_en}”</blockquote>
+                      </div>
+                    )}
                     {recording && <RecordingPair audioId={item.audio_id} referenceId={item.reference_audio_id ?? recording.phrase?.reference_audio_id} />}
                     <p>{item.explanation_es}</p>
+                    {item.repetition && (
+                      <p><span className={"status-badge " + (item.repetition === "achieved" ? "complete" : "pending")}>
+                        {item.repetition === "achieved" ? "Repetición lograda" : "Para repasar"}</span></p>
+                    )}
                   </article>;
                 })}
                 {key === "pronunciation" && otherRecordings.length > 0 && (
