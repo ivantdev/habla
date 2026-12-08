@@ -1,10 +1,10 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Link, Navigate } from "react-router-dom";
-import { ArrowRight, AudioLines, ChevronDown, MessageCircle, Mic, RotateCcw } from "lucide-react";
+import { ArrowRight, AudioLines, MessageCircle, Mic, RotateCcw } from "lucide-react";
 import { api, practicePath, reasonLabel } from "./api.js";
 import { conforms } from "./contract.js";
 import { FixtureStream } from "./fixture-stream.js";
-import { Microphone } from "./microphone.js";
+import { Microphone, THINK_OPTIONS } from "./microphone.js";
 import { AppLayout, TopicIcon, topicDetails } from "./ui.jsx";
 
 const micLabels = {
@@ -12,16 +12,21 @@ const micLabels = {
   tutor: "El tutor está hablando",
   listening: "Tu turno: habla cuando quieras",
   speaking: "Te escucho…",
+  pausing: "Sigo escuchando… haz una pausa más larga para terminar",
   waiting: "El tutor está pensando…",
 };
 const topicStatus = { pending: "Pendiente", active: "Ahora", achieved: "Logrado", review: "Para repasar" };
 const categoryName = { grammar: "Gramática", vocabulary: "Vocabulario" };
 
-function RemainingTime({ endsAt, onEnd }) {
-  const [seconds, setSeconds] = useState(0);
+function RemainingTime({ endsAt, total, onEnd }) {
+  const [seconds, setSeconds] = useState(total);
   const ended = useRef(onEnd);
   ended.current = onEnd;
   useEffect(() => {
+    if (!endsAt) {  // el reloj arranca cuando el tutor termina de presentarse
+      setSeconds(total);
+      return undefined;
+    }
     const update = () => {
       const left = Math.max(0, Math.ceil((Date.parse(endsAt) - Date.now()) / 1000));
       setSeconds(left);
@@ -30,7 +35,7 @@ function RemainingTime({ endsAt, onEnd }) {
     update();
     const timer = setInterval(update, 250);
     return () => clearInterval(timer);
-  }, [endsAt]);
+  }, [endsAt, total]);
   const minutes = String(Math.floor(seconds / 60)).padStart(2, "0");
   return <time className="timer" aria-label="Tiempo restante">{minutes}:{String(seconds % 60).padStart(2, "0")}</time>;
 }
@@ -40,13 +45,12 @@ function Ipa({ value }) {
 }
 
 // Lo que oye el reconocedor fonético (D-21). No es una nota ni un diagnóstico validado.
-function PhoneticsPanel({ live, words }) {
+function PhoneticsPanel({ words }) {
   return (
     <section className="phonetics" aria-labelledby="phonetics-title">
       <h2 id="phonetics-title">Lo que oye el reconocedor</h2>
-      <p className="muted">Fonemas (IPA) detectados mientras hablas. Es una ayuda para practicar, no una nota ni un diagnóstico.</p>
-      <p className="ipa-band" aria-live="off"><Ipa value={live} /></p>
-      {words?.length > 0 && (
+      <p className="muted">Fonemas (IPA) de tu último turno, palabra por palabra. Es una ayuda para practicar, no una nota ni un diagnóstico.</p>
+      {words?.length > 0 ? (
         <ul className="ipa-words" aria-label="Fonemas por palabra del último turno">
           {words.map((word, index) => (
             <li key={index} className={word.differences ? "differs" : undefined}>
@@ -56,7 +60,7 @@ function PhoneticsPanel({ live, words }) {
             </li>
           ))}
         </ul>
-      )}
+      ) : <p className="muted ipa-empty">Aparecerán cuando termines de hablar.</p>}
     </section>
   );
 }
@@ -92,12 +96,13 @@ export default function Practice({ catalog, scenario, mode, simulation }) {
   const [speaking, setSpeaking] = useState(false);
   const [timeUp, setTimeUp] = useState(false);
   const [micState, setMicState] = useState("off");
-  const [live, setLive] = useState(null);
   const [phonetics, setPhonetics] = useState(null);
   const [correction, setCorrection] = useState(null);
+  const [thinkMs, setThinkMs] = useState(1500);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const cancelDialog = useRef(null);
+  const transcriptEnd = useRef(null);
   const connection = useRef({ mounted: false, view: null, stream: null, audio: null, mic: null });
 
   useEffect(() => {
@@ -110,6 +115,11 @@ export default function Practice({ catalog, scenario, mode, simulation }) {
       current.audio?.close().catch(() => {});
     };
   }, []);
+
+  useEffect(() => {  // la transcripción sigue al último turno
+    const box = transcriptEnd.current;
+    if (box) box.scrollTop = box.scrollHeight;
+  }, [turns]);
 
   function apply(next) {
     const current = connection.current;
@@ -144,8 +154,6 @@ export default function Practice({ catalog, scenario, mode, simulation }) {
       setSpeaking(false);
     } else if (type === "student.turn_discarded") {
       connection.current.mic?.release();
-    } else if (type === "phonetics.partial") {
-      setLive(payload.ipa);
     } else if (type === "phonetics.turn" && payload.words?.every((word) => conforms("PhoneticWord", word))) {
       setPhonetics(payload.words);
     } else if (type === "correction.updated" && conforms("CorrectionState", payload)) {
@@ -185,7 +193,6 @@ export default function Practice({ catalog, scenario, mode, simulation }) {
       setIncident(null);
       setSpeaking(false);
       setTimeUp(false);
-      setLive(null);
       setPhonetics(null);
       setCorrection(null);
       apply(created);
@@ -201,7 +208,7 @@ export default function Practice({ catalog, scenario, mode, simulation }) {
         current.stream = stream;
         await stream.ready;
         if (real) {
-          const mic = new Microphone(current.audio, stream, (state) => current.mounted && setMicState(state));
+          const mic = new Microphone(current.audio, stream, (state) => current.mounted && setMicState(state), thinkMs);
           try {
             await mic.start();
           } catch {
@@ -245,9 +252,17 @@ export default function Practice({ catalog, scenario, mode, simulation }) {
   const lastTurn = turns.at(-1);
   const canSpeak = (phase === "conversation" && !timeUp) || (phase === "correction" && correction?.active != null);
 
+  const closingTurn = phase === "conversation" && timeUp;
   useEffect(() => {
-    connection.current.mic?.setEnabled(canSpeak);
-  }, [canSpeak]);
+    const mic = connection.current.mic;
+    if (closingTurn) mic?.finishTurn(); // se acabó el tiempo: termina tu idea, sin cortarte
+    else mic?.setEnabled(canSpeak);
+  }, [canSpeak, closingTurn]);
+  // Retomar la palabra solo en la conversación, con el reloj en marcha (no durante la presentación ni la despedida).
+  const canResume = phase === "conversation" && !timeUp && Boolean(view?.conversation_ends_at);
+  useEffect(() => {
+    if (connection.current.mic) connection.current.mic.bargeIn = canResume;
+  }, [canResume, micState]);
 
   useEffect(() => {
     if (phase === "completed" || phase === "incomplete") {
@@ -273,7 +288,7 @@ export default function Practice({ catalog, scenario, mode, simulation }) {
   const sessionContext = active && (
     <>
       <span className="session-topic">{activeTopic?.label_es ?? view.topic_id} · {view.level}</span>
-      {phase === "conversation" && <RemainingTime endsAt={view.conversation_ends_at} onEnd={() => setTimeUp(true)} />}
+      {phase === "conversation" && <RemainingTime endsAt={view.conversation_ends_at} total={view.duration_seconds} onEnd={() => setTimeUp(true)} />}
       {phase === "correction" && <span className="session-topic">Corrección</span>}
     </>
   );
@@ -331,6 +346,17 @@ export default function Practice({ catalog, scenario, mode, simulation }) {
                 </div>
               </fieldset>
               <fieldset disabled={busy}>
+                <legend>Tiempo para pensar</legend>
+                <div className="segmented">
+                  {THINK_OPTIONS.map((ms, index) => (
+                    <label key={ms} title={`El turno termina tras ${ms / 1000} s de silencio`}>
+                      <input type="radio" name="think" value={ms} checked={thinkMs === ms} onChange={() => setThinkMs(ms)} />
+                      <span>{["Corto", "Normal", "Largo"][index]}</span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+              <fieldset disabled={busy}>
                 <legend>Duración de conversación</legend>
                 <div className="segmented">
                   {[300, 600].map((duration) => (
@@ -367,7 +393,8 @@ export default function Practice({ catalog, scenario, mode, simulation }) {
       )}
 
       {phase === "conversation" && (
-        <>
+        <div className="conversation-layout">
+          <div className="conversation-main">
           <section className="voice-stage" aria-labelledby="voice-state">
             <div className={"voice-wave" + (speaking || micState === "speaking" ? " speaking" : "")} aria-hidden="true">
               {[10, 16, 28, 43, 24, 53, 32, 60, 39, 49, 23, 33, 19, 26, 12].map((height, index) => (
@@ -375,8 +402,13 @@ export default function Practice({ catalog, scenario, mode, simulation }) {
               ))}
             </div>
             <h1 id="voice-state" aria-live="polite">{timeUp ? "Se acabó el tiempo" : voiceLabel}</h1>
+            {real && micState === "pausing" && !timeUp && (
+              <div className="think-bar" aria-hidden="true"><i style={{ animationDuration: thinkMs + "ms" }} /></div>
+            )}
             {timeUp ? (
-              <p className="notice" role="status">El tutor se despide y después pasamos a la corrección de gramática y vocabulario.</p>
+              <p className="notice" role="status">{real && (micState === "speaking" || micState === "pausing")
+                ? "Termina tu idea con calma: después el tutor se despide y pasamos a la corrección."
+                : "El tutor se despide y después pasamos a la corrección de gramática y vocabulario."}</p>
             ) : real ? (
               <p className="muted">Habla en inglés. El turno termina cuando haces una pausa.</p>
             ) : (
@@ -394,10 +426,11 @@ export default function Practice({ catalog, scenario, mode, simulation }) {
               </div>
             )}
           </section>
-          <PhoneticsPanel live={live} words={phonetics} />
-          <details className="transcript-section">
-            <summary>Transcripción <ChevronDown size={17} aria-hidden="true" /></summary>
-            <div className="transcript" role="log" aria-label="Transcripción en inglés">
+          <PhoneticsPanel words={phonetics} />
+          </div>
+          <section className="transcript-section" aria-labelledby="transcript-title">
+            <h2 id="transcript-title">Transcripción</h2>
+            <div className="transcript" role="log" aria-label="Transcripción en inglés" ref={transcriptEnd}>
               {turns.length === 0 && <p className="muted">Los turnos aparecerán aquí durante la práctica.</p>}
               {turns.map((turn) => (
                 <div key={turn.id} className="transcript-turn">
@@ -407,8 +440,8 @@ export default function Practice({ catalog, scenario, mode, simulation }) {
                 </div>
               ))}
             </div>
-          </details>
-        </>
+          </section>
+        </div>
       )}
 
       {phase === "correction" && !correction && (
@@ -439,7 +472,6 @@ export default function Practice({ catalog, scenario, mode, simulation }) {
           <ol className="topic-cards">
             {correction.topics.map((topic, index) => <TopicCard key={topic.id} topic={topic} index={index} />)}
           </ol>
-          {live && correction.active != null && <PhoneticsPanel live={live} />}
         </section>
       )}
 

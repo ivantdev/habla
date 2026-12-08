@@ -268,18 +268,19 @@ fieldset:disabled label { cursor: default; opacity: .75; }
 }
 .last-turn > span { color: var(--muted); font-size: .875rem; font-weight: 600; }
 .last-turn blockquote { margin-top: .35rem; font-size: 1.22rem; line-height: 1.4; }
-.transcript-section { width: min(100%, 42rem); margin: .75rem auto 0; border-top: 1px solid var(--line); }
-.transcript-section summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  min-height: 2.75rem;
-  color: var(--primary);
-  font-weight: 650;
+/* Conversación en dos columnas: voz y fonética a la izquierda, transcripción a la derecha. */
+.conversation-content { max-width: 76rem; }
+.conversation-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 2rem;
+  align-items: start;
 }
-.transcript-section[open] summary svg { transform: rotate(180deg); }
+.conversation-main .voice-stage { padding-top: clamp(1rem, 4vw, 2.5rem); }
+.transcript-section { position: sticky; top: 1.5rem; display: grid; gap: .6rem; }
+.transcript-section h2 { color: var(--primary); font-size: 1.0625rem; font-weight: 650; }
 .transcript {
-  max-height: 18rem;
+  max-height: calc(100vh - 12rem);
   overflow: auto;
   padding: 1.25rem;
   border: 1px solid var(--line);
@@ -531,6 +532,9 @@ td { width: 40%; }
   .setup-controls { grid-template-columns: 1fr; }
   .setup-action > div { justify-content: flex-start; }
   .voice-stage { padding-bottom: 1rem; }
+  .conversation-layout { grid-template-columns: 1fr; gap: 1rem; }
+  .transcript-section { position: static; }
+  .transcript { max-height: 18rem; }
 }
 @media (max-width: 500px) {
   .topbar-inner { flex-wrap: wrap; }
@@ -562,16 +566,12 @@ td { width: 40%; }
 }
 .phonetics h2 { font-size: 1.0625rem; }
 .phonetics > .muted { margin-top: .2rem; font-size: .875rem; }
-.ipa-band {
-  min-height: 2.6rem;
-  margin-top: .75rem;
-  padding: .45rem .75rem;
-  overflow-x: auto;
-  border-radius: .5rem;
-  background: var(--surface);
-  font-size: 1.35rem;
-  white-space: nowrap;
-}
+/* Tiempo para pensar: la barra se llena durante la pausa que cierra el turno. */
+.think-bar { width: min(100%, 14rem); height: .3rem; overflow: hidden; border-radius: 1rem; background: var(--line); }
+.think-bar i { display: block; height: 100%; background: var(--primary); transform-origin: left; animation: think-fill linear forwards; }
+@keyframes think-fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@media (prefers-reduced-motion: reduce) { .think-bar i { transform: scaleX(.5); } }
+.ipa-empty { margin-top: .75rem; font-size: .875rem; }
 .ipa-words { display: flex; flex-wrap: wrap; gap: .5rem; margin: .75rem 0 0; padding: 0; list-style: none; }
 .ipa-words li {
   display: grid;
