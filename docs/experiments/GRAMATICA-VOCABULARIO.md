@@ -1,6 +1,6 @@
 # Analizador de gramática y vocabulario del informe (S09-P-01)
 
-**Estado:** primera ronda del spike, 2026-12-04. **Decisión (2026-12-07):** el analizador usa la solución A con Gemma 4 31B (ver §6); quedan abiertos el criterio de RNF-06 y el cambio de ASR. **Responsable:** Nicolás (B); revisa Ivan (C). **Spec:** [SPEC-09](../specs/SPEC-09-final-report.md) (S09-P-01, insumo para ADR-002).
+**Estado:** primera ronda del spike, 2026-12-04. **Decisión (2026-12-07, [D-20](../REQUIREMENTS.md#7-decisiones-y-parámetros-por-completar)):** el analizador usa la solución A con Gemma 4 31B y el prompt `llm-v2-estricto`, con el criterio amplio de RNF-06 (ver §6). Quedan abiertos cómo acotar el informe y el cambio de ASR. **Responsable:** Nicolás (B); revisa Ivan (C). **Spec:** [SPEC-09](../specs/SPEC-09-final-report.md) (S09-P-01, insumo para ADR-002).
 **Requisitos que toca:** RF-08, RNF-04, RNF-05, RNF-06, RT-06, S09-RF-03, S09-RF-04, S09-RF-07. **Relacionado:** [métricas §6](METRICS.md#6-informe-rnf-04-rt-05-rt-06), [C-06 de los contratos](../architecture/CONTRACTS.md#c-06-informe-y-comparación) y [calidad del tutor](https://github.com/ivantdev/habla/blob/nicolas/s05-mvp-gemma/docs/experiments/CALIDAD-Y-LATENCIA-TUTOR.md) (rama `nicolas/s05-mvp-gemma`, aún sin fusionar; observación sobre Whisper en su §6).
 
 El informe tiene que señalar errores de gramática y vocabulario del estudiante con una cita literal de un turno suyo, sin inventar ejemplos ni dar nota (S09-RF-03, RNF-04). Este spike compara varias formas de generar esas observaciones. Todas pasan por la misma barrera de citas y se miden contra el mismo corpus anotado. Código y replicación: [`spikes/gramatica/`](../../spikes/gramatica/README.md).
@@ -143,6 +143,24 @@ Los errores que Whisper pierde:
 
 El patrón es el pasado regular delante de una consonante, donde el sonido de *-ed* se funde con la palabra siguiente. La observación de la [§6 de calidad del tutor](https://github.com/ivantdev/habla/blob/nicolas/s05-mvp-gemma/docs/experiments/CALIDAD-Y-LATENCIA-TUTOR.md#6-limitaciones) («teached» → «teach») apunta en la misma dirección. Con voz sintética nativa, el sesgo del modelo de lenguaje de Whisper es pequeño. Con acento L2 real, el ASR tiene más motivos para «arreglar» lo dicho. Con Speak & Improve esto se confirmó (ver §5): con acento real, Whisper normaliza bastantes más errores que con voz sintética, sobre todo marcas morfológicas pequeñas.
 
+### 3.4 Dónde falla la solución elegida
+
+Solución A con Gemma 4 31B, contexto del tutor y `llm-v2-estricto`. En el corpus sintético, los fallos se repiten en las tres repeticiones:
+
+- **No detecta un falso amigo:** *Actually I work on Saturdays* (*actualmente* → *currently*). La frase es gramatical y solo es un error por lo que el estudiante quiso decir.
+- **Detecta falsos amigos pero les baja la gravedad.** *assist to* (*asistir*), *win two million pesos* (*ganar*), *discuss* (*discutir*) y *library* (*librería*) salen con `severity: error` en vez de `comprension`. Si el informe se acota filtrando por `severity`, desaparecerían justo estos errores.
+- **Señala variaciones aceptables:** *there's two*, *less people*, *Me and my wife* y *different than*. Las dos últimas aparecen con v2: el prompt exigente aplica la gramática prescriptiva.
+- **Corrige estilo sin que haya error:** *Not much* → *Not often* y *for one hour* → *for an hour*.
+- **Confunde la categoría** en casos dudosos: *boring/bored* como vocabulario, *have thirty years* como gramática y *discuss* como gramática. No afecta la detección, pero sí la precisión por categoría que pide RT-06.
+- **No inventa citas:** ninguna observación fue rechazada por la barrera.
+
+Con Speak & Improve, frente a la hoja etiquetada por Qwen, los patrones son estos (las cifras quedan fuera del repo por la licencia):
+- Le cuestan sobre todo las preposiciones, los artículos, los pronombres y los verbos mal elegidos.
+- Detecta bien la forma verbal y los plurales.
+- Hay que leer estos patrones con cautela: los grupos son pequeños y la hoja no está revisada por una persona.
+
+A esto se suma lo que el ASR normaliza antes de que el texto llegue al analizador (§3.3 y §5).
+
 ## 4. Limitaciones
 
 - **Corpus sintético y redactado por el mismo autor que los prompts.** Las trampas se parecen a lo que el prompt pide no señalar, y los errores son prototípicos de hispanohablantes. Faltan las disfluencias, repeticiones y frases a medias del habla real. Las cifras son un techo.
@@ -172,7 +190,7 @@ Por eso **las cifras obtenidas con S&I no van en este repositorio**. Están en u
   - La precisión se comparó con una línea base de citas aleatorias de la misma longitud, porque con un gold tan denso el criterio de solapamiento es generoso.
   - También se revisaron a mano los falsos positivos y los aciertos con una corrección distinta.
 - [`hoja_anotacion.py`](../../spikes/gramatica/hoja_anotacion.py) saca 150 correcciones para reetiquetarlas con los niveles de la guía (c/e/a), sin mostrar qué señaló el modelo, y calcula el recall con el criterio amplio y el estricto.
-- La hoja la etiquetó **Qwen3.8 27B en local** ([`etiquetar_hoja.py`](../../spikes/gramatica/etiquetar_hoja.py)), con la definición de los niveles de la guía y una explicación en español por fila. La licencia pide usar LLM solo en local y Nicolás no tiene el nivel de inglés para juzgar los matices. No se usó Gemma porque es el analizador que se mide. La propuesta queda en `nivel_qwen`; la columna `nivel` es la que se revisa. **Sesgo:** el gold de niveles lo puso un LLM, y en el corpus sintético Qwen pierde falsos amigos, así que puede quedarse corto en `c`.
+- La hoja la etiquetó **Qwen3.8 27B en local** ([`etiquetar_hoja.py`](../../spikes/gramatica/etiquetar_hoja.py)), con la definición de los niveles de la guía y una explicación en español por fila. La licencia pide usar LLM solo en local, y distinguir `e` de `a` exige un nivel de inglés avanzado: Qwen propone y una persona revisa. No se usó Gemma porque es el analizador que se mide. La propuesta queda en `nivel_qwen`; la columna `nivel` es la que se revisa. **Sesgo:** el gold de niveles lo puso un LLM, y en el corpus sintético Qwen pierde falsos amigos, así que puede quedarse corto en `c`.
 - [`asr_sandi.py`](../../spikes/gramatica/asr_sandi.py) transcribe el audio real con Whisper `large-v3-turbo` y busca cada error con su palabra vecina a cada lado. Como control usa ventanas sin errores.
 
 **Conclusiones:**
@@ -181,9 +199,10 @@ Por eso **las cifras obtenidas con S&I no van en este repositorio**. Están en u
 - **Con la hoja etiquetada por Qwen, el recall de A sigue siendo bajo también con el criterio amplio.** Casi todas las correcciones quedaron como `e` y muy pocas como `c`, así que el criterio estricto no se puede medir con esta muestra. Es un resultado provisional: falta la revisión humana.
 - **El ASR es el cuello de botella con acento real.** Whisper normaliza bastantes más errores que con voz sintética, sobre todo plurales, concordancia sujeto-verbo, forma verbal y artículos. El prompt de aprendiz no lo corrige. Esos errores no pueden llegar al informe con ninguna solución de análisis.
 
-## 6. Propuesta para S09-P-01 y siguientes pasos
+## 6. Decisión para S09-P-01 y siguientes pasos
 
-**Decisión (2026-12-07):**
+**Decisión (2026-12-07, D-20):**
+- **Criterio de RNF-06: amplio.** El informe señala los errores que cambian el significado (`comprension`) y los errores claros que un profesor marcaría en inglés hablado (`error`), y no las variaciones normales del habla (`aceptable`), según la [guía de anotación](../../spikes/gramatica/corpus/GUIA-ANOTACION.md). Por eso el prompt es [`llm-v2-estricto`](../../spikes/gramatica/prompts/llm-v2-estricto.txt) (ver el siguiente paso 6).
 - **Arquitectura del analizador:** solución A con Gemma 4 31B, el mismo modelo del tutor, así que no ocupa VRAM extra en la demo. Se descartan los híbridos D y Qwen.
   - Una llamada por sesión al terminar la conversación.
   - Esquema JSON con `turn_id` limitado a los turnos del estudiante.
@@ -193,8 +212,13 @@ Por eso **las cifras obtenidas con S&I no van en este repositorio**. Están en u
 - **Ajuste de la interfaz.** `adapters.linguistic(turns)` debe devolver las dos categorías (`grammar` y `vocabulary`), no una sola `Category`. Hoy el orquestador de `sebastian/s00-arquitectura` lo trata todo como vocabulario y deja la gramática siempre vacía. Hay que proponérselo a Sebastián (A) en un pull request.
 - **ASR:** Ivan (C) evalúa si se puede cambiar el STT por uno más literal (siguiente paso 4). El analizador no cambia; solo recibe mejores transcripciones.
 
-**Decisiones que necesita el equipo:**
-1. **Criterio de RNF-06:** amplio (comprensión + error claro) o estricto (solo comprensión). Con el estricto, A también podría filtrar por `severity`.
+**Pendientes de decidir:**
+1. **Acotar el informe.** Con el criterio amplio salen demasiadas observaciones para un estudiante A2–B1 y el análisis tarda más por sesión. Propuesta inicial, sin decidir:
+   - mostrar siempre las observaciones de vocabulario y las de `comprension`, sin fiarse solo de la `severity` del modelo, que rebaja falsos amigos (§3.4);
+   - agrupar errores repetidos del mismo tipo en una sola observación con varias citas;
+   - poner un tope de observaciones `error` de gramática, ordenadas por frecuencia.
+
+   Cada opción se puede medir con `evaluar.py` sobre el corpus sintético y con la hoja de S&I.
 2. **Cambiar SPEC-09 §7** para que la etapa lingüística reciba las preguntas del tutor como contexto.
 3. **Meta numérica de RT-06**, que debe fijarse antes de medir con datos reales (METRICS §6).
 
@@ -203,11 +227,11 @@ Por eso **las cifras obtenidas con S&I no van en este repositorio**. Están en u
 2. Revisar la hoja de Speak & Improve etiquetada por Qwen (columna `nivel`, con `explicacion_es`), sobre todo las `e` que podrían ser `c`, y volver a calcular el recall. Ivan puede revisarla con su nivel de inglés.
 3. Medir A con sesiones reales del corpus del equipo (D-16) y de extremo a extremo (analizador sobre la transcripción de Whisper).
 4. Ivan prueba si se puede cambiar el ASR por uno más literal (por ejemplo CTC). Si no se puede, se declara en el informe que los errores morfológicos pequeños pueden no detectarse. El problema está en el ASR, no en el analizador.
-5. Prompt v2: citas más cortas y criterio de RNF-06 ya acordado.
+5. Prompt v3: citas más cortas y ajuste según la forma de acotar el informe.
 6. **Pendiente (2026-12-07): los LLM son poco estrictos frente a Cambridge.** Gemma deja sin señalar buena parte de las correcciones de S&I, incluso las que Qwen etiquetó como errores claros (`e`). Se probó un prompt exigente ([`llm-v2-estricto`](../../spikes/gramatica/prompts/llm-v2-estricto.txt)), que solo cambia el párrafo de criterio para pedir todos los errores, también los pequeños:
    - **Corpus sintético** (3 repeticiones): precisión 0,906–0,935 (antes 0,966), recall 0,983 (antes 0,949–0,966), recall de comprensión igual (0,923) y aceptables señaladas 4/18 (antes 2/18; las nuevas son *Me and my wife* y *different than*).
    - **Speak & Improve:** el recall con el criterio amplio de la hoja sube a más del doble con una pérdida pequeña de precisión, pero señala bastantes más variaciones aceptables y emite muchas más observaciones por sesión. Las cifras están en el informe local.
-   - **Conclusión:** v2 es el prompt si se elige el criterio amplio de RNF-06, pero el informe tendría demasiadas observaciones para un estudiante. Habría que limitar o priorizar lo que se muestra (por ejemplo, por `severity` o un tope por categoría). Con el criterio estricto, v1 basta. La decisión depende de RNF-06.
+   - **Conclusión:** v2 es el prompt para el criterio amplio, que se eligió (D-20), pero el informe tendría demasiadas observaciones para un estudiante. Queda pendiente acotarlo (pendiente 1).
 
 ## 7. Replicación
 
