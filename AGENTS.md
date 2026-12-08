@@ -47,6 +47,8 @@ Para cambios de código, ejecuta las comprobaciones pertinentes a las rutas afec
 
 - Plataforma de iteración 1: `uv run --locked pytest`, `npm test` y `npm run build`.
 - Si cambian los DTO o fixtures de A, regenera con `uv run --locked python -m habla.schema` y `uv run --locked python -m habla.fixtures`.
+- Evaluación fonética (`spikes/phonetic-evaluation/`): `data/apr/.venv/bin/python -m unittest discover -s spikes/phonetic-evaluation -p 'test_*.py' -v` y `data/apr/.venv/bin/python -m compileall -q spikes/phonetic-evaluation`. Preparación y ejecución reproducible en su [README](spikes/phonetic-evaluation/README.md).
+- Demo web fonética: `node --check spikes/phonetic-evaluation/web/app.js`. Arranque local y requisitos en el mismo README; no integra la aplicación.
 
 Relaciona los cambios con los criterios de la spec afectada y registra su evidencia; marca como satisfechos únicamente los criterios efectivamente comprobados.
 

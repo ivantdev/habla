@@ -1,0 +1,26 @@
+{
+  "id": "s01-l2arctic-gop-v1",
+  "frozen_before_validation_inference": "2026-12-05",
+  "dataset": {
+    "id": "chikingsley/l2-arctic-release-v5.0",
+    "revision": "cc02fd37197966e5de11ad737f7affd577c61992",
+    "upstream": "https://psi.engr.tamu.edu/l2-arctic-corpus/",
+    "license": "CC-BY-NC-4.0",
+    "subset": "scripted/manual annotation only"
+  },
+  "speakers": {
+    "train": ["ASI", "BWC", "EBVS", "HJK", "HQTV", "MBMPS", "NCC", "RRBI", "SKA", "THV", "YBAA", "YDCK"],
+    "validation": ["ABA", "ERMS", "HKK", "LXC", "PNV", "SVBI"],
+    "test": ["NJS", "TLV", "TNI", "TXHC", "YKWK", "ZHAA"]
+  },
+  "validation_l1": {"ABA": "Arabic", "ERMS": "Spanish", "HKK": "Korean", "LXC": "Chinese", "PNV": "Vietnamese", "SVBI": "Hindi"},
+  "validation_gender": {"ABA": "M", "ERMS": "M", "HKK": "M", "LXC": "F", "PNV": "F", "SVBI": "F"},
+  "model": {
+    "id": "facebook/wav2vec2-xlsr-53-espeak-cv-ft",
+    "revision": "2c733782da5604684829819a5eb744c193fe9398"
+  },
+  "selection": "Maximum recall at precision >= 0.70 on validation; otherwise maximum precision with nonzero detections. Report counts, undefined precision with no detections, and speaker-bootstrap 95% intervals.",
+  "test_policy": "Reserved; do not download or infer test speakers during MVP calibration.",
+  "label_policy": "Substitutions and deletions are errors per expected phone. Insertions reported separately without inventing an expected-phone denominator. Corpus deviations are not validated pedagogical errors under RNF-06.",
+  "mvp_scope": "English anchors; fixed-threshold GOP, no trained classifier. Additional acoustic models compared only after this baseline."
+}

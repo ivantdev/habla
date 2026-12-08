@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>¡Habla! · Laboratorio de pronunciación</title>
+  <link rel="stylesheet" href="/style.css"><script src="/app.js" defer></script>
+</head>
+<body>
+  <main>
+    <header><a class="brand" href="/">¡Habla!<span>laboratorio</span></a><span class="pill">Prueba local · inglés</span></header>
+    <section class="intro"><p class="eyebrow">DEL TEXTO A TU VOZ</p><h1>Lee. Graba.<br><em>Escucha los fonemas.</em></h1><p>Compara una referencia IPA con lo que reconoce el modelo en tu voz.</p></section>
+    <section class="card" aria-labelledby="read-title">
+      <div class="step">01 <span>Prepara tu frase</span></div>
+      <label for="phrase">Frase de ejemplo</label><select id="phrase" disabled><option>Cargando…</option></select>
+      <label for="text" id="read-title">Texto que intentas decir <span class="muted">· en inglés</span></label>
+      <textarea id="text" lang="en" maxlength="180" rows="2" disabled></textarea>
+      <div class="ipa-box"><span class="eyebrow">IPA ESPERADA · REFERENCIA ESTADOUNIDENSE</span><p id="expected" class="ipa" lang="en">Preparando la referencia…</p></div>
+      <p id="reference-note" class="note">La IPA se genera del texto. Es una referencia automática, pendiente de revisión.</p>
+      <p class="note">Puedes editarlo o pegar la hipótesis del LLM. Esta demo todavía no ejecuta ese LLM.</p>
+    </section>
+    <section class="card" aria-labelledby="record-title">
+      <div class="step">02 <span id="record-title">Prueba tu pronunciación</span></div>
+      <p class="hint">Lee la frase a un ritmo natural. Compararemos la misma grabación con todos los modelos. Máximo 20 segundos.</p>
+      <div class="controls"><button id="record" class="primary" disabled>● Grabar mi voz</button><button id="stop" class="stop" hidden>■ Detener y comparar</button><span id="timer" class="timer" hidden>00:00</span><label class="file-button" for="upload">Cargar audio<input id="upload" type="file" accept="audio/*" disabled></label><button id="recompare" hidden>Comparar otra vez este audio</button></div>
+      <p id="status" role="status" aria-live="polite">Conectando con el modelo…</p>
+      <audio id="playback" controls hidden aria-label="Escuchar mi grabación"></audio>
+      <a id="download" class="download" hidden>Descargar esta grabación</a>
+      <p class="note">El audio se procesa en este equipo y se mantiene solo en memoria, sin historial.</p>
+    </section>
+    <section id="results" class="card" hidden aria-labelledby="result-title">
+      <div class="step">03 <span id="result-title">Lo que oyó el modelo</span></div>
+      <p id="result-text" lang="en" class="spoken-text"></p>
+      <p class="note">Bajo el supuesto de que leíste correctamente, una menor distancia a la referencia es una señal favorable. Las variantes de acento pueden producir diferencias legítimas.</p>
+      <div id="model-comparison" class="model-comparison"></div>
+      <h2 id="selected-model"></h2>
+      <div class="ipa-box observed"><span class="eyebrow">IPA RECONOCIDA LIBREMENTE DESDE TU AUDIO</span><p id="observed" class="ipa" lang="en"></p></div>
+      <p id="notice" class="notice" hidden></p>
+      <p id="summary" class="hint"></p>
+      <div id="details" hidden><h2>Alineación y puntuaciones por sonido</h2><p class="note">La comparación principal está en las salidas IPA de arriba. Esta tabla usa otra alineación; sus picos CTC no son duraciones exactas. «—» indica diagnóstico por unidad no disponible.</p>
+        <div class="legend"><span>🟠 Por revisar</span><span>🟢 Sin señalamiento</span><span>⚪ Sin umbral calibrado</span></div>
+        <div class="table-scroll"><table><thead><tr><th>Esperado</th><th>Hipótesis alineada</th><th>Tramo</th><th>Señal experimental</th></tr></thead><tbody id="units"></tbody></table></div>
+      </div>
+      <details><summary>Ver salida y puntuaciones del modelo</summary><pre id="raw"></pre></details>
+    </section>
+    <aside class="limits"><strong>Comparamos reconocedores; la distancia no es una probabilidad de acierto.</strong><p>Para comparar inventarios ingleses, dividimos los diftongos, agrupamos variantes explícitas y omitimos nasalización/aspiración en la distancia; la IPA nativa se conserva arriba. Los símbolos no mapeados siguen contando como diferencias. Los umbrales GOP de la base anterior solo cubren /l, p, θ, z/ y no se reutilizan en XEUS ni KoelLabs. “Sin señalamiento” no significa “correcto”.</p></aside>
+    <footer><span id="model">Modelos locales</span><span>SPEC-01 / SPEC-08 · demo experimental</span></footer>
+  </main>
+</body>
+</html>

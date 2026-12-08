@@ -1,0 +1,20 @@
+{
+  "id": "s01-xeus-base-committee-v2",
+  "status": "exploratory_extension_after_v1_not_preregistered_confirmation",
+  "extends": "committee_protocol.json",
+  "reason": "v1 strict agreement reduced recall strongly; compare joint calibration and existing conservative single-model procedure",
+  "models": ["w2v2-base", "xeus"],
+  "partition": "same_validation_only_900_utterances_6_speakers",
+  "score": "posterior_score",
+  "target_precision": 0.70,
+  "min_detections": 20,
+  "min_detection_speakers": 3,
+  "interval_max_gap_ms": 80,
+  "policies": ["base", "xeus", "base_p80", "base_corroborated", "both_calibrated", "agreement_calibrated"],
+  "base_p80": "Same single-base per-phone calibration with .80 target, corresponding to prior conservative experiment; official goal remains .70",
+  "agreement_calibrated": "Same alternative/free disagreement/interval gate as v1, then calibrate base posterior per phone only on eligible calibration speakers; no labels from excluded speaker",
+  "unchanged": "v1 rules, minimum support, gap, labels and denominators; no extra tuning or learned classifier",
+  "decision": "Assess precision, recall, false rejections and abstention against both single-base operating points on excluded speakers; no adoption forced by validation goal alone",
+  "validation": "Six leave-one-validation-speaker-out folds, refitting all thresholds and joint-gate support within each calibration fold",
+  "limitations": ["v2 was designed after v1 validation results", "No independent confirmation or final test", "Same corpus, one voice per L1; not RNF-06 pedagogical labels", "Insertions remain separate", "No diagnosis or calibrated probability from model agreement"]
+}

@@ -1,0 +1,19 @@
+{
+  "id": "s01-phonoryx-pretrained-v1",
+  "status": "frozen_before_L2_validation_inference_after_user_audio_technical_smoke",
+  "training": "None; published checkpoints frozen; no local classifier or fine-tuning",
+  "repository_revision": "e875968163e20fd411415ae31d90afed6c31f143",
+  "base_revision": "3847d57b6bdf2dd8875cb1508d2af43d80a16bf7",
+  "variant": "context-v1",
+  "partition": "900 validation utterances, six speakers; no final test or SpeechOcean download",
+  "reference": "Same canonical opportunities; word membership from CMUdict and text-only edit alignment; no human times or perceived phones",
+  "score": "2 minus published phone quality score; not error probability",
+  "policies": ["global_p70", "per_phone_p70"],
+  "target_precision": 0.7,
+  "min_detections": 20,
+  "min_detection_speakers": 3,
+  "validation": "Six leave-one-validation-speaker-out folds; thresholds refitted on other five speakers",
+  "missing": "All canonical opportunities retained; unavailable quality abstains and annotated errors remain recall denominator",
+  "adoption": "Must improve recall versus conservative GOP at held-out precision >= .70 with sufficient support; desired useful coverage target .20 recall, explicitly additional engineering target, not replacement of RNF-03",
+  "limitations": ["L2 validation already explored in prior studies", "Published model trained on SpeechOcean; do not claim SpeechOcean is an unseen dataset for this candidate", "Corpus deviations are not RNF-06 pedagogical labels", "One speaker per L1; no low-bias or teaching efficacy claim"]
+}

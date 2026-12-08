@@ -1,0 +1,2326 @@
+{
+  "schema": "s01-initial-validation-summary-v1",
+  "date": "2026-12-05",
+  "purpose": "experimental validation evidence; no product acceptance or final test",
+  "protocol": {
+    "id": "s01-l2arctic-gop-v1",
+    "frozen_before_validation_inference": "2026-12-05",
+    "dataset": {
+      "id": "chikingsley/l2-arctic-release-v5.0",
+      "revision": "cc02fd37197966e5de11ad737f7affd577c61992",
+      "upstream": "https://psi.engr.tamu.edu/l2-arctic-corpus/",
+      "license": "CC-BY-NC-4.0",
+      "subset": "scripted/manual annotation only"
+    },
+    "speakers": {
+      "train": [
+        "ASI",
+        "BWC",
+        "EBVS",
+        "HJK",
+        "HQTV",
+        "MBMPS",
+        "NCC",
+        "RRBI",
+        "SKA",
+        "THV",
+        "YBAA",
+        "YDCK"
+      ],
+      "validation": [
+        "ABA",
+        "ERMS",
+        "HKK",
+        "LXC",
+        "PNV",
+        "SVBI"
+      ],
+      "test": [
+        "NJS",
+        "TLV",
+        "TNI",
+        "TXHC",
+        "YKWK",
+        "ZHAA"
+      ]
+    },
+    "validation_l1": {
+      "ABA": "Arabic",
+      "ERMS": "Spanish",
+      "HKK": "Korean",
+      "LXC": "Chinese",
+      "PNV": "Vietnamese",
+      "SVBI": "Hindi"
+    },
+    "validation_gender": {
+      "ABA": "M",
+      "ERMS": "M",
+      "HKK": "M",
+      "LXC": "F",
+      "PNV": "F",
+      "SVBI": "F"
+    },
+    "model": {
+      "id": "facebook/wav2vec2-xlsr-53-espeak-cv-ft",
+      "revision": "2c733782da5604684829819a5eb744c193fe9398"
+    },
+    "selection": "Maximum recall at precision >= 0.70 on validation; otherwise maximum precision with nonzero detections. Report counts, undefined precision with no detections, and speaker-bootstrap 95% intervals.",
+    "test_policy": "Reserved; do not download or infer test speakers during MVP calibration.",
+    "label_policy": "Substitutions and deletions are errors per expected phone. Insertions reported separately without inventing an expected-phone denominator. Corpus deviations are not validated pedagogical errors under RNF-06.",
+    "mvp_scope": "English anchors; fixed-threshold GOP, no trained classifier. Additional acoustic models compared only after this baseline."
+  },
+  "protocol_sha256": "410da40518630a6a87844a5d2e00d212d2c272842ed89d067e5c314d0a3e8123",
+  "speaker_overlap": 0,
+  "dataset_archives": [
+    {
+      "speaker": "ABA",
+      "split": "validation",
+      "l1": "Arabic",
+      "archive_sha256": "79c2b820946077200908c54972d4562dc9c1e3068519b177e95b4b8e7299509d",
+      "annotated_utterances": 150
+    },
+    {
+      "speaker": "ERMS",
+      "split": "validation",
+      "l1": "Spanish",
+      "archive_sha256": "f9242b2b7cf1adae2cdd209751130b3b47c7ffaace3993a5d898b0c388512ac6",
+      "annotated_utterances": 150
+    },
+    {
+      "speaker": "HKK",
+      "split": "validation",
+      "l1": "Korean",
+      "archive_sha256": "6a2fc1b0ced8c65cfc231a57050016866d66981efe3b9d48c5c0fbcec121e088",
+      "annotated_utterances": 150
+    },
+    {
+      "speaker": "LXC",
+      "split": "validation",
+      "l1": "Chinese",
+      "archive_sha256": "3030bd78995f59e9b4af5da17836ad9f00573d3b4f8d79c7cd10ea8d40c79bc0",
+      "annotated_utterances": 150
+    },
+    {
+      "speaker": "PNV",
+      "split": "validation",
+      "l1": "Vietnamese",
+      "archive_sha256": "71733b2e888c5a68227506d2eb6e078b057bd56e59d40a965bc9e1d9283ea28c",
+      "annotated_utterances": 150
+    },
+    {
+      "speaker": "SVBI",
+      "split": "validation",
+      "l1": "Hindi",
+      "archive_sha256": "b9741aaa999ed89e5c555470fcee8e2c12844f6ac03be1cd985bb786822e5126",
+      "annotated_utterances": 150
+    }
+  ],
+  "denominators": {
+    "utterances": 900,
+    "expected_phones": 29757,
+    "correct": 25384,
+    "substitutions": 3632,
+    "deletions": 741,
+    "insertions_separate": 267
+  },
+  "model_runs": {
+    "gop-validation-v2": {
+      "source": {
+        "path": "data/apr/runs/gop-validation-v2/report.json",
+        "sha256": "12904fb2c8e81ff17fb7979935cbbbf026bd378ba9a22d432559198a18d634e7"
+      },
+      "model": {
+        "id": "facebook/wav2vec2-xlsr-53-espeak-cv-ft",
+        "revision": "2c733782da5604684829819a5eb744c193fe9398",
+        "inventory": "ipa",
+        "alias": {},
+        "license": "Apache-2.0"
+      },
+      "command": [
+        "/home/ivan/dev/habla/data/apr/.venv/bin/python",
+        "spikes/phonetic-evaluation/evaluate.py",
+        "--cached-only",
+        "--device",
+        "cpu",
+        "--output",
+        "data/apr/runs/gop-validation-v2"
+      ],
+      "scoring_method": "forced Viterbi GOP; ratio and posterior",
+      "utterances": 900,
+      "units": 29757,
+      "failures": [],
+      "variants": {
+        "gop": {
+          "threshold": 7.34252405166626,
+          "TR": 75,
+          "FR": 32,
+          "FA": 4298,
+          "TA": 25352,
+          "precision": 0.7009345794392523,
+          "recall": 0.017150697461696774,
+          "f1": 0.033482142857142856,
+          "diagnostic_precision": 0.5416666666666666,
+          "diagnostic_correct": 39,
+          "diagnostic_denominator": 72,
+          "goal_met": true,
+          "bootstrap_95": {
+            "unit": "speaker",
+            "speakers": [
+              "ABA",
+              "ERMS",
+              "HKK",
+              "LXC",
+              "PNV",
+              "SVBI"
+            ],
+            "repeats": 2000,
+            "seed": 20261205,
+            "threshold_refitted_in_bootstrap": false,
+            "intervals": {
+              "precision": {
+                "low": 0.6233766233766234,
+                "high": 0.7777777777777778,
+                "undefined_replicates": 0
+              },
+              "recall": {
+                "low": 0.012085308056872038,
+                "high": 0.02284263959390863,
+                "undefined_replicates": 0
+              }
+            }
+          }
+        },
+        "gop_posterior": {
+          "threshold": 11.220056533813477,
+          "TR": 5,
+          "FR": 2,
+          "FA": 4368,
+          "TA": 25382,
+          "precision": 0.7142857142857143,
+          "recall": 0.001143379830779785,
+          "f1": 0.00228310502283105,
+          "diagnostic_precision": 0.8,
+          "diagnostic_correct": 4,
+          "diagnostic_denominator": 5,
+          "goal_met": true,
+          "bootstrap_95": {
+            "unit": "speaker",
+            "speakers": [
+              "ABA",
+              "ERMS",
+              "HKK",
+              "LXC",
+              "PNV",
+              "SVBI"
+            ],
+            "repeats": 2000,
+            "seed": 20261205,
+            "threshold_refitted_in_bootstrap": false,
+            "intervals": {
+              "precision": {
+                "low": 0.5555555555555556,
+                "high": 1.0,
+                "undefined_replicates": 1
+              },
+              "recall": {
+                "low": 0.0005701254275940707,
+                "high": 0.001639680262348842,
+                "undefined_replicates": 0
+              }
+            }
+          }
+        }
+      }
+    },
+    "huper-validation-v2": {
+      "source": {
+        "path": "data/apr/runs/huper-validation-v2/report.json",
+        "sha256": "a3560a815fd97ccacd7c2e408f367f0041c20d9418aefb3b60cf5d7a4a95af1e"
+      },
+      "model": {
+        "id": "huper29/huper_recognizer",
+        "revision": "05884d75879e7d124a6fb4216d09e3d9d1058879",
+        "inventory": "arpabet",
+        "alias": {
+          "AO": "AA"
+        },
+        "license": "MIT"
+      },
+      "command": [
+        "/home/ivan/dev/habla/data/apr/.venv/bin/python",
+        "spikes/phonetic-evaluation/evaluate.py",
+        "--model",
+        "huper",
+        "--cached-only",
+        "--device",
+        "cpu",
+        "--output",
+        "data/apr/runs/huper-validation-v2"
+      ],
+      "scoring_method": "forced Viterbi GOP; ratio and posterior",
+      "utterances": 900,
+      "units": 29757,
+      "failures": [],
+      "variants": {
+        "gop": {
+          "threshold": 10.53019905090332,
+          "TR": 29,
+          "FR": 12,
+          "FA": 4344,
+          "TA": 25372,
+          "precision": 0.7073170731707317,
+          "recall": 0.0066316030185227534,
+          "f1": 0.013140009062075216,
+          "diagnostic_precision": 0.5517241379310345,
+          "diagnostic_correct": 16,
+          "diagnostic_denominator": 29,
+          "goal_met": true,
+          "bootstrap_95": {
+            "unit": "speaker",
+            "speakers": [
+              "ABA",
+              "ERMS",
+              "HKK",
+              "LXC",
+              "PNV",
+              "SVBI"
+            ],
+            "repeats": 2000,
+            "seed": 20261205,
+            "threshold_refitted_in_bootstrap": false,
+            "intervals": {
+              "precision": {
+                "low": 0.49950000000000006,
+                "high": 0.8254140786749481,
+                "undefined_replicates": 0
+              },
+              "recall": {
+                "low": 0.0023715329816719737,
+                "high": 0.011314393939393933,
+                "undefined_replicates": 0
+              }
+            }
+          }
+        },
+        "gop_posterior": {
+          "threshold": 10.922256469726562,
+          "TR": 33,
+          "FR": 13,
+          "FA": 4340,
+          "TA": 25371,
+          "precision": 0.717391304347826,
+          "recall": 0.007546306883146581,
+          "f1": 0.01493550577053632,
+          "diagnostic_precision": 0.5757575757575758,
+          "diagnostic_correct": 19,
+          "diagnostic_denominator": 33,
+          "goal_met": true,
+          "bootstrap_95": {
+            "unit": "speaker",
+            "speakers": [
+              "ABA",
+              "ERMS",
+              "HKK",
+              "LXC",
+              "PNV",
+              "SVBI"
+            ],
+            "repeats": 2000,
+            "seed": 20261205,
+            "threshold_refitted_in_bootstrap": false,
+            "intervals": {
+              "precision": {
+                "low": 0.5555555555555556,
+                "high": 0.8780487804878049,
+                "undefined_replicates": 0
+              },
+              "recall": {
+                "low": 0.0044042024723914075,
+                "high": 0.01128977078344167,
+                "undefined_replicates": 0
+              }
+            }
+          }
+        }
+      }
+    },
+    "lv60-validation-v1": {
+      "source": {
+        "path": "data/apr/runs/lv60-validation-v1/report.json",
+        "sha256": "28977202456f98de5ba3e16a90a63a0c60b71ca199a750e02bf0dcf3693224b9"
+      },
+      "model": {
+        "id": "facebook/wav2vec2-lv-60-espeak-cv-ft",
+        "revision": "ae45363bf3413b374fecd9dc8bc1df0e24c3b7f4",
+        "inventory": "ipa",
+        "alias": {},
+        "license": "Apache-2.0"
+      },
+      "command": [
+        "/home/ivan/dev/habla/data/apr/.venv/bin/python",
+        "spikes/phonetic-evaluation/evaluate.py",
+        "--model",
+        "w2v2-lv60",
+        "--output",
+        "data/apr/runs/lv60-validation-v1",
+        "--device",
+        "cuda:0"
+      ],
+      "scoring_method": "forced Viterbi GOP; ratio and posterior",
+      "utterances": 900,
+      "units": 29757,
+      "failures": [],
+      "variants": {
+        "gop": {
+          "threshold": 9.492652893066406,
+          "TR": 11,
+          "FR": 4,
+          "FA": 4362,
+          "TA": 25380,
+          "precision": 0.7333333333333333,
+          "recall": 0.002515435627715527,
+          "f1": 0.005013673655423883,
+          "diagnostic_precision": 0.36363636363636365,
+          "diagnostic_correct": 4,
+          "diagnostic_denominator": 11,
+          "goal_met": true,
+          "bootstrap_95": {
+            "unit": "speaker",
+            "speakers": [
+              "ABA",
+              "ERMS",
+              "HKK",
+              "LXC",
+              "PNV",
+              "SVBI"
+            ],
+            "repeats": 2000,
+            "seed": 20261205,
+            "threshold_refitted_in_bootstrap": false,
+            "intervals": {
+              "precision": {
+                "low": 0.6428571428571429,
+                "high": 0.8333333333333334,
+                "undefined_replicates": 0
+              },
+              "recall": {
+                "low": 0.0014253716147424149,
+                "high": 0.004439183190292986,
+                "undefined_replicates": 0
+              }
+            }
+          }
+        },
+        "gop_posterior": {
+          "threshold": 9.714344024658203,
+          "TR": 31,
+          "FR": 12,
+          "FA": 4342,
+          "TA": 25372,
+          "precision": 0.7209302325581395,
+          "recall": 0.007088954950834668,
+          "f1": 0.014039855072463768,
+          "diagnostic_precision": 0.3870967741935484,
+          "diagnostic_correct": 12,
+          "diagnostic_denominator": 31,
+          "goal_met": true,
+          "bootstrap_95": {
+            "unit": "speaker",
+            "speakers": [
+              "ABA",
+              "ERMS",
+              "HKK",
+              "LXC",
+              "PNV",
+              "SVBI"
+            ],
+            "repeats": 2000,
+            "seed": 20261205,
+            "threshold_refitted_in_bootstrap": false,
+            "intervals": {
+              "precision": {
+                "low": 0.5171308576480991,
+                "high": 0.8837209302325582,
+                "undefined_replicates": 0
+              },
+              "recall": {
+                "low": 0.0033354342437595125,
+                "high": 0.011616082306610495,
+                "undefined_replicates": 0
+              }
+            }
+          }
+        }
+      }
+    },
+    "xeus-validation-v1": {
+      "source": {
+        "path": "data/apr/runs/xeus-validation-v1/report.json",
+        "sha256": "26b3c01391d68ddba63745b4018955174a36036291ca663a15bdf508496c371d"
+      },
+      "model": {
+        "id": "changelinglab/PhoneticXeus",
+        "revision": "ed64f14aeb0e903a80a825cf67a079aa8f93d3ac",
+        "inventory": "xeus",
+        "alias": {},
+        "license": "CC-BY-NC-SA-4.0"
+      },
+      "command": [
+        "/home/ivan/dev/habla/data/apr/.venv/bin/python",
+        "spikes/phonetic-evaluation/evaluate.py",
+        "--model",
+        "xeus",
+        "--output",
+        "data/apr/runs/xeus-validation-v1",
+        "--device",
+        "cuda:0"
+      ],
+      "scoring_method": "forced Viterbi GOP; ratio and posterior",
+      "utterances": 900,
+      "units": 29757,
+      "failures": [],
+      "variants": {
+        "gop": {
+          "threshold": 15.053461074829102,
+          "TR": 3,
+          "FR": 3,
+          "FA": 4370,
+          "TA": 25381,
+          "precision": 0.5,
+          "recall": 0.000686027898467871,
+          "f1": 0.0013701758392327015,
+          "diagnostic_precision": null,
+          "diagnostic_correct": 0,
+          "diagnostic_denominator": 0,
+          "goal_met": false,
+          "bootstrap_95": {
+            "unit": "speaker",
+            "speakers": [
+              "ABA",
+              "ERMS",
+              "HKK",
+              "LXC",
+              "PNV",
+              "SVBI"
+            ],
+            "repeats": 2000,
+            "seed": 20261205,
+            "threshold_refitted_in_bootstrap": false,
+            "intervals": {
+              "precision": {
+                "low": 0.5,
+                "high": 0.5,
+                "undefined_replicates": 168
+              },
+              "recall": {
+                "low": 0.0,
+                "high": 0.0016529884056542283,
+                "undefined_replicates": 0
+              }
+            }
+          }
+        },
+        "gop_posterior": {
+          "threshold": 19.4053897857666,
+          "TR": 1,
+          "FR": 0,
+          "FA": 4372,
+          "TA": 25384,
+          "precision": 1.0,
+          "recall": 0.000228675966155957,
+          "f1": 0.0004572473708276177,
+          "diagnostic_precision": null,
+          "diagnostic_correct": 0,
+          "diagnostic_denominator": 0,
+          "goal_met": true,
+          "bootstrap_95": {
+            "unit": "speaker",
+            "speakers": [
+              "ABA",
+              "ERMS",
+              "HKK",
+              "LXC",
+              "PNV",
+              "SVBI"
+            ],
+            "repeats": 2000,
+            "seed": 20261205,
+            "threshold_refitted_in_bootstrap": false,
+            "intervals": {
+              "precision": {
+                "low": 1.0,
+                "high": 1.0,
+                "undefined_replicates": 652
+              },
+              "recall": {
+                "low": 0.0,
+                "high": 0.0006802721088435374,
+                "undefined_replicates": 0
+              }
+            }
+          }
+        }
+      }
+    },
+    "gop-af-sd-validation-v1": {
+      "source": {
+        "path": "data/apr/runs/gop-af-sd-validation-v1/report.json",
+        "sha256": "e800a6a2b60f09df2bba56f4da43e024415afcaa39922979b1199ae857e0a133"
+      },
+      "model": {
+        "id": "facebook/wav2vec2-xlsr-53-espeak-cv-ft",
+        "revision": "2c733782da5604684829819a5eb744c193fe9398"
+      },
+      "command": [
+        "/home/ivan/dev/habla/data/apr/.venv/bin/python",
+        "spikes/phonetic-evaluation/evaluate.py",
+        "--output",
+        "data/apr/runs/gop-validation-v1",
+        "--device",
+        "cuda:0"
+      ],
+      "scoring_method": "GOP-CTC-AF-SD; exact enumeration of single substitution or deletion",
+      "utterances": 900,
+      "units": 29757,
+      "failures": [],
+      "variants": {
+        "gop": {
+          "threshold": 9.930482864379883,
+          "TR": 22,
+          "FR": 6,
+          "FA": 4351,
+          "TA": 25378,
+          "precision": 0.7857142857142857,
+          "recall": 0.005030871255431054,
+          "f1": 0.009997727789138832,
+          "diagnostic_precision": 0.7727272727272727,
+          "diagnostic_correct": 17,
+          "diagnostic_denominator": 22,
+          "goal_met": true,
+          "bootstrap_95": {
+            "unit": "speaker",
+            "speakers": [
+              "ABA",
+              "ERMS",
+              "HKK",
+              "LXC",
+              "PNV",
+              "SVBI"
+            ],
+            "repeats": 2000,
+            "seed": 20261205,
+            "threshold_refitted_in_bootstrap": false,
+            "intervals": {
+              "precision": {
+                "low": 0.6666666666666666,
+                "high": 0.9130434782608695,
+                "undefined_replicates": 0
+              },
+              "recall": {
+                "low": 0.00388457269700333,
+                "high": 0.007311586051743532,
+                "undefined_replicates": 0
+              }
+            }
+          }
+        }
+      }
+    },
+    "huper-af-sd-validation-v2": {
+      "source": {
+        "path": "data/apr/runs/huper-af-sd-validation-v2/report.json",
+        "sha256": "0c11afb58a508fcc15fbc7a4ad7c428fa57d6288a3333134feef62c7d467c811"
+      },
+      "model": {
+        "id": "huper29/huper_recognizer",
+        "revision": "05884d75879e7d124a6fb4216d09e3d9d1058879",
+        "inventory": "arpabet",
+        "alias": {
+          "AO": "AA"
+        },
+        "license": "MIT"
+      },
+      "command": [
+        "/home/ivan/dev/habla/data/apr/.venv/bin/python",
+        "spikes/phonetic-evaluation/evaluate.py",
+        "--model",
+        "huper",
+        "--cached-only",
+        "--device",
+        "cpu",
+        "--output",
+        "data/apr/runs/huper-validation-v2"
+      ],
+      "scoring_method": "GOP-CTC-AF-SD; exact enumeration of single substitution or deletion",
+      "utterances": 900,
+      "units": 29757,
+      "failures": [],
+      "variants": {
+        "gop": {
+          "threshold": 11.670860290527344,
+          "TR": 35,
+          "FR": 15,
+          "FA": 4338,
+          "TA": 25369,
+          "precision": 0.7,
+          "recall": 0.008003658815458496,
+          "f1": 0.015826362197603437,
+          "diagnostic_precision": 0.7714285714285715,
+          "diagnostic_correct": 27,
+          "diagnostic_denominator": 35,
+          "goal_met": true,
+          "bootstrap_95": {
+            "unit": "speaker",
+            "speakers": [
+              "ABA",
+              "ERMS",
+              "HKK",
+              "LXC",
+              "PNV",
+              "SVBI"
+            ],
+            "repeats": 2000,
+            "seed": 20261205,
+            "threshold_refitted_in_bootstrap": false,
+            "intervals": {
+              "precision": {
+                "low": 0.4883720930232558,
+                "high": 0.9,
+                "undefined_replicates": 0
+              },
+              "recall": {
+                "low": 0.00487408610885459,
+                "high": 0.01112869800223228,
+                "undefined_replicates": 0
+              }
+            }
+          }
+        }
+      }
+    },
+    "gop-free-validation-v1": {
+      "source": {
+        "path": "data/apr/runs/gop-free-validation-v1/report.json",
+        "sha256": "57f0bee2016af365a21770626c221806ae0469f6faac77fd6b3626a3660aaf71"
+      },
+      "model": {
+        "id": "facebook/wav2vec2-xlsr-53-espeak-cv-ft",
+        "revision": "2c733782da5604684829819a5eb744c193fe9398",
+        "inventory": "ipa",
+        "alias": {},
+        "license": "Apache-2.0"
+      },
+      "command": [
+        "/home/ivan/dev/habla/data/apr/.venv/bin/python",
+        "spikes/phonetic-evaluation/rescore_free.py",
+        "--input",
+        "data/apr/runs/gop-validation-v2",
+        "--output",
+        "data/apr/runs/gop-free-validation-v1"
+      ],
+      "scoring_method": "GOP at free-decoded segments; forced posterior fallback for deletions",
+      "utterances": 900,
+      "units": 29757,
+      "failures": [],
+      "variants": {
+        "gop": {
+          "threshold": 11.311253547668457,
+          "TR": 5,
+          "FR": 5,
+          "FA": 4368,
+          "TA": 25379,
+          "precision": 0.5,
+          "recall": 0.001143379830779785,
+          "f1": 0.0022815423226100846,
+          "diagnostic_precision": 0.6,
+          "diagnostic_correct": 3,
+          "diagnostic_denominator": 5,
+          "goal_met": false,
+          "bootstrap_95": {
+            "unit": "speaker",
+            "speakers": [
+              "ABA",
+              "ERMS",
+              "HKK",
+              "LXC",
+              "PNV",
+              "SVBI"
+            ],
+            "repeats": 2000,
+            "seed": 20261205,
+            "threshold_refitted_in_bootstrap": false,
+            "intervals": {
+              "precision": {
+                "low": 0.1111111111111111,
+                "high": 0.7860714285714266,
+                "undefined_replicates": 0
+              },
+              "recall": {
+                "low": 0.00022401433691756272,
+                "high": 0.0019171779141104294,
+                "undefined_replicates": 0
+              }
+            }
+          }
+        },
+        "gop_posterior": {
+          "threshold": 5.963808059692383,
+          "TR": 615,
+          "FR": 609,
+          "FA": 3758,
+          "TA": 24775,
+          "precision": 0.5024509803921569,
+          "recall": 0.14063571918591355,
+          "f1": 0.2197605860282294,
+          "diagnostic_precision": 0.35384615384615387,
+          "diagnostic_correct": 207,
+          "diagnostic_denominator": 585,
+          "goal_met": false,
+          "bootstrap_95": {
+            "unit": "speaker",
+            "speakers": [
+              "ABA",
+              "ERMS",
+              "HKK",
+              "LXC",
+              "PNV",
+              "SVBI"
+            ],
+            "repeats": 2000,
+            "seed": 20261205,
+            "threshold_refitted_in_bootstrap": false,
+            "intervals": {
+              "precision": {
+                "low": 0.41949910554561715,
+                "high": 0.5857142857142857,
+                "undefined_replicates": 0
+              },
+              "recall": {
+                "low": 0.10714285714285714,
+                "high": 0.18048169852391963,
+                "undefined_replicates": 0
+              }
+            }
+          }
+        }
+      }
+    },
+    "huper-free-validation-v1": {
+      "source": {
+        "path": "data/apr/runs/huper-free-validation-v1/report.json",
+        "sha256": "83e911b15156efb85d76e0d4ba7608f669fb82d69ce85b744dc0ee25c9f5cf2f"
+      },
+      "model": {
+        "id": "huper29/huper_recognizer",
+        "revision": "05884d75879e7d124a6fb4216d09e3d9d1058879",
+        "inventory": "arpabet",
+        "alias": {
+          "AO": "AA"
+        },
+        "license": "MIT"
+      },
+      "command": [
+        "/home/ivan/dev/habla/data/apr/.venv/bin/python",
+        "spikes/phonetic-evaluation/rescore_free.py",
+        "--model",
+        "huper",
+        "--input",
+        "data/apr/runs/huper-validation-v2",
+        "--output",
+        "data/apr/runs/huper-free-validation-v1"
+      ],
+      "scoring_method": "GOP at free-decoded segments; forced posterior fallback for deletions",
+      "utterances": 900,
+      "units": 29757,
+      "failures": [],
+      "variants": {
+        "gop": {
+          "threshold": 12.4081392288208,
+          "TR": 9,
+          "FR": 8,
+          "FA": 4364,
+          "TA": 25376,
+          "precision": 0.5294117647058824,
+          "recall": 0.002058083695403613,
+          "f1": 0.004100227790432802,
+          "diagnostic_precision": 0.5555555555555556,
+          "diagnostic_correct": 5,
+          "diagnostic_denominator": 9,
+          "goal_met": false,
+          "bootstrap_95": {
+            "unit": "speaker",
+            "speakers": [
+              "ABA",
+              "ERMS",
+              "HKK",
+              "LXC",
+              "PNV",
+              "SVBI"
+            ],
+            "repeats": 2000,
+            "seed": 20261205,
+            "threshold_refitted_in_bootstrap": false,
+            "intervals": {
+              "precision": {
+                "low": 0.2998529411764706,
+                "high": 0.8,
+                "undefined_replicates": 0
+              },
+              "recall": {
+                "low": 0.0006323777403035413,
+                "high": 0.003612835199345512,
+                "undefined_replicates": 0
+              }
+            }
+          }
+        },
+        "gop_posterior": {
+          "threshold": 13.065790176391602,
+          "TR": 3,
+          "FR": 2,
+          "FA": 4370,
+          "TA": 25382,
+          "precision": 0.6,
+          "recall": 0.000686027898467871,
+          "f1": 0.0013704888076747374,
+          "diagnostic_precision": 0.3333333333333333,
+          "diagnostic_correct": 1,
+          "diagnostic_denominator": 3,
+          "goal_met": false,
+          "bootstrap_95": {
+            "unit": "speaker",
+            "speakers": [
+              "ABA",
+              "ERMS",
+              "HKK",
+              "LXC",
+              "PNV",
+              "SVBI"
+            ],
+            "repeats": 2000,
+            "seed": 20261205,
+            "threshold_refitted_in_bootstrap": false,
+            "intervals": {
+              "precision": {
+                "low": 0.0,
+                "high": 1.0,
+                "undefined_replicates": 26
+              },
+              "recall": {
+                "low": 0.0,
+                "high": 0.0014635166213673428,
+                "undefined_replicates": 0
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "calibration_runs": {
+    "gop-calibrated-v1": {
+      "source": {
+        "path": "data/apr/runs/gop-calibrated-v1/report.json",
+        "sha256": "132fdd999f77d164fa37192accb4494e96c3aeabfdae561c7031e37e8d13a14d"
+      },
+      "command": [
+        "/home/ivan/dev/habla/data/apr/.venv/bin/python",
+        "spikes/phonetic-evaluation/calibrate.py",
+        "--input",
+        "data/apr/runs/gop-validation-v2",
+        "--output",
+        "data/apr/runs/gop-calibrated-v1"
+      ],
+      "target_precision": 0.7,
+      "min_detections": 20,
+      "min_speakers": 3,
+      "metrics_in_sample": {
+        "TR": 703,
+        "FR": 290,
+        "FA": 3670,
+        "TA": 25094,
+        "precision": 0.7079556898288016,
+        "recall": 0.16075920420763778,
+        "f1": 0.26202012672381664,
+        "diagnostic_precision": 0.42037302725968434,
+        "diagnostic_correct": 293,
+        "diagnostic_denominator": 697,
+        "goal_met": true
+      },
+      "bootstrap_95": {
+        "unit": "speaker",
+        "speakers": [
+          "ABA",
+          "ERMS",
+          "HKK",
+          "LXC",
+          "PNV",
+          "SVBI"
+        ],
+        "repeats": 2000,
+        "seed": 20261205,
+        "threshold_refitted_in_bootstrap": false,
+        "intervals": {
+          "precision": {
+            "low": 0.6208651399491094,
+            "high": 0.765,
+            "undefined_replicates": 0
+          },
+          "recall": {
+            "low": 0.13407236979711357,
+            "high": 0.18681863230921705,
+            "undefined_replicates": 0
+          }
+        }
+      },
+      "leave_one_speaker_out": {
+        "metrics": {
+          "TR": 594,
+          "FR": 429,
+          "FA": 3779,
+          "TA": 24955,
+          "precision": 0.5806451612903226,
+          "recall": 0.13583352389663847,
+          "f1": 0.22016308376575242,
+          "diagnostic_precision": 0.4166666666666667,
+          "diagnostic_correct": 245,
+          "diagnostic_denominator": 588,
+          "goal_met": false
+        },
+        "bootstrap_95": {
+          "unit": "speaker",
+          "speakers": [
+            "ABA",
+            "ERMS",
+            "HKK",
+            "LXC",
+            "PNV",
+            "SVBI"
+          ],
+          "repeats": 2000,
+          "seed": 20261205,
+          "threshold_refitted_in_bootstrap": false,
+          "intervals": {
+            "precision": {
+              "low": 0.47702589807852963,
+              "high": 0.6776625824693685,
+              "undefined_replicates": 0
+            },
+            "recall": {
+              "low": 0.09077598828696926,
+              "high": 0.18120805369127516,
+              "undefined_replicates": 0
+            }
+          }
+        }
+      },
+      "enabled_thresholds": {
+        "AA": 5.0334649085998535,
+        "D": 6.570780277252197,
+        "DH": 5.561688423156738,
+        "JH": 0.5105605125427246,
+        "L": 1.9079807996749878,
+        "N": 4.1338067054748535,
+        "P": 2.4970321655273438,
+        "T": 5.875722885131836,
+        "TH": 2.7361483573913574,
+        "V": 4.055941104888916,
+        "Z": 0.1022176742553711
+      }
+    },
+    "huper-calibrated-v1": {
+      "source": {
+        "path": "data/apr/runs/huper-calibrated-v1/report.json",
+        "sha256": "366520123023fab865d1c00589dc36e6474fa63d392fea72236b2bd5191043f0"
+      },
+      "command": [
+        "/home/ivan/dev/habla/data/apr/.venv/bin/python",
+        "spikes/phonetic-evaluation/calibrate.py",
+        "--input",
+        "data/apr/runs/huper-validation-v2",
+        "--output",
+        "data/apr/runs/huper-calibrated-v1"
+      ],
+      "target_precision": 0.7,
+      "min_detections": 20,
+      "min_speakers": 3,
+      "metrics_in_sample": {
+        "TR": 686,
+        "FR": 284,
+        "FA": 3687,
+        "TA": 25100,
+        "precision": 0.7072164948453609,
+        "recall": 0.1568717127829865,
+        "f1": 0.2567845779524612,
+        "diagnostic_precision": 0.6240822320117474,
+        "diagnostic_correct": 425,
+        "diagnostic_denominator": 681,
+        "goal_met": true
+      },
+      "bootstrap_95": {
+        "unit": "speaker",
+        "speakers": [
+          "ABA",
+          "ERMS",
+          "HKK",
+          "LXC",
+          "PNV",
+          "SVBI"
+        ],
+        "repeats": 2000,
+        "seed": 20261205,
+        "threshold_refitted_in_bootstrap": false,
+        "intervals": {
+          "precision": {
+            "low": 0.6009852216748769,
+            "high": 0.782991202346041,
+            "undefined_replicates": 0
+          },
+          "recall": {
+            "low": 0.1272406699970614,
+            "high": 0.18921021879705288,
+            "undefined_replicates": 0
+          }
+        }
+      },
+      "leave_one_speaker_out": {
+        "metrics": {
+          "TR": 531,
+          "FR": 379,
+          "FA": 3842,
+          "TA": 25005,
+          "precision": 0.5835164835164836,
+          "recall": 0.12142693802881317,
+          "f1": 0.2010221465076661,
+          "diagnostic_precision": 0.6539923954372624,
+          "diagnostic_correct": 344,
+          "diagnostic_denominator": 526,
+          "goal_met": false
+        },
+        "bootstrap_95": {
+          "unit": "speaker",
+          "speakers": [
+            "ABA",
+            "ERMS",
+            "HKK",
+            "LXC",
+            "PNV",
+            "SVBI"
+          ],
+          "repeats": 2000,
+          "seed": 20261205,
+          "threshold_refitted_in_bootstrap": false,
+          "intervals": {
+            "precision": {
+              "low": 0.47753743760399336,
+              "high": 0.7010331745644554,
+              "undefined_replicates": 0
+            },
+            "recall": {
+              "low": 0.0840458811261731,
+              "high": 0.17296222664015903,
+              "undefined_replicates": 0
+            }
+          }
+        }
+      },
+      "enabled_thresholds": {
+        "AW": 1.5788397789001465,
+        "DH": 3.49619197845459,
+        "IH": 4.7632155418396,
+        "L": 8.184589385986328,
+        "N": 6.163417816162109,
+        "OW": 3.870603322982788,
+        "P": 7.559453964233398,
+        "R": 6.9351091384887695,
+        "T": 8.479308128356934,
+        "TH": 0.6371383666992188,
+        "V": 5.971346855163574,
+        "Z": 0.33645057678222656
+      }
+    },
+    "lv60-calibrated-v1": {
+      "source": {
+        "path": "data/apr/runs/lv60-calibrated-v1/report.json",
+        "sha256": "83a4d5436ae1102d9c34cab3a0842c3e201e69130fd8edd965cf1db17c655915"
+      },
+      "command": [
+        "/home/ivan/dev/habla/data/apr/.venv/bin/python",
+        "spikes/phonetic-evaluation/calibrate.py",
+        "--input",
+        "data/apr/runs/lv60-validation-v1",
+        "--output",
+        "data/apr/runs/lv60-calibrated-v1"
+      ],
+      "target_precision": 0.7,
+      "min_detections": 20,
+      "min_speakers": 3,
+      "metrics_in_sample": {
+        "TR": 468,
+        "FR": 190,
+        "FA": 3905,
+        "TA": 25194,
+        "precision": 0.7112462006079028,
+        "recall": 0.10702035216098787,
+        "f1": 0.18604651162790697,
+        "diagnostic_precision": 0.38876889848812096,
+        "diagnostic_correct": 180,
+        "diagnostic_denominator": 463,
+        "goal_met": true
+      },
+      "bootstrap_95": {
+        "unit": "speaker",
+        "speakers": [
+          "ABA",
+          "ERMS",
+          "HKK",
+          "LXC",
+          "PNV",
+          "SVBI"
+        ],
+        "repeats": 2000,
+        "seed": 20261205,
+        "threshold_refitted_in_bootstrap": false,
+        "intervals": {
+          "precision": {
+            "low": 0.6450381679389313,
+            "high": 0.7616580310880829,
+            "undefined_replicates": 0
+          },
+          "recall": {
+            "low": 0.08560307631849787,
+            "high": 0.1342654238792721,
+            "undefined_replicates": 0
+          }
+        }
+      },
+      "leave_one_speaker_out": {
+        "metrics": {
+          "TR": 319,
+          "FR": 253,
+          "FA": 4054,
+          "TA": 25131,
+          "precision": 0.5576923076923077,
+          "recall": 0.07294763320375029,
+          "f1": 0.12901921132457028,
+          "diagnostic_precision": 0.42857142857142855,
+          "diagnostic_correct": 135,
+          "diagnostic_denominator": 315,
+          "goal_met": false
+        },
+        "bootstrap_95": {
+          "unit": "speaker",
+          "speakers": [
+            "ABA",
+            "ERMS",
+            "HKK",
+            "LXC",
+            "PNV",
+            "SVBI"
+          ],
+          "repeats": 2000,
+          "seed": 20261205,
+          "threshold_refitted_in_bootstrap": false,
+          "intervals": {
+            "precision": {
+              "low": 0.49796910706966346,
+              "high": 0.6529562982005142,
+              "undefined_replicates": 0
+            },
+            "recall": {
+              "low": 0.0546218487394958,
+              "high": 0.11149228130360206,
+              "undefined_replicates": 0
+            }
+          }
+        }
+      },
+      "enabled_thresholds": {
+        "AA": 6.349907398223877,
+        "D": 4.572160720825195,
+        "DH": 3.2746458053588867,
+        "IH": 5.717075347900391,
+        "L": 2.001585006713867,
+        "OW": 3.21488618850708,
+        "P": 0.8719120025634766,
+        "T": 5.7929911613464355,
+        "TH": 4.949594020843506,
+        "Z": 0.0956573486328125
+      }
+    },
+    "xeus-calibrated-v1": {
+      "source": {
+        "path": "data/apr/runs/xeus-calibrated-v1/report.json",
+        "sha256": "f92e78aee3f91000efe75b3c4d7a38d65702346a998da260bc5652cc1bd46b1b"
+      },
+      "command": [
+        "/home/ivan/dev/habla/data/apr/.venv/bin/python",
+        "spikes/phonetic-evaluation/calibrate.py",
+        "--input",
+        "data/apr/runs/xeus-validation-v1",
+        "--output",
+        "data/apr/runs/xeus-calibrated-v1"
+      ],
+      "target_precision": 0.7,
+      "min_detections": 20,
+      "min_speakers": 3,
+      "metrics_in_sample": {
+        "TR": 215,
+        "FR": 88,
+        "FA": 4158,
+        "TA": 25296,
+        "precision": 0.7095709570957096,
+        "recall": 0.049165332723530755,
+        "f1": 0.09195893926432848,
+        "diagnostic_precision": null,
+        "diagnostic_correct": 0,
+        "diagnostic_denominator": 0,
+        "goal_met": true
+      },
+      "bootstrap_95": {
+        "unit": "speaker",
+        "speakers": [
+          "ABA",
+          "ERMS",
+          "HKK",
+          "LXC",
+          "PNV",
+          "SVBI"
+        ],
+        "repeats": 2000,
+        "seed": 20261205,
+        "threshold_refitted_in_bootstrap": false,
+        "intervals": {
+          "precision": {
+            "low": 0.6282356194690265,
+            "high": 0.7769516728624535,
+            "undefined_replicates": 0
+          },
+          "recall": {
+            "low": 0.02866779089376054,
+            "high": 0.07778330019880715,
+            "undefined_replicates": 0
+          }
+        }
+      },
+      "leave_one_speaker_out": {
+        "metrics": {
+          "TR": 160,
+          "FR": 103,
+          "FA": 4213,
+          "TA": 25281,
+          "precision": 0.6083650190114068,
+          "recall": 0.03658815458495312,
+          "f1": 0.06902502157031924,
+          "diagnostic_precision": null,
+          "diagnostic_correct": 0,
+          "diagnostic_denominator": 0,
+          "goal_met": false
+        },
+        "bootstrap_95": {
+          "unit": "speaker",
+          "speakers": [
+            "ABA",
+            "ERMS",
+            "HKK",
+            "LXC",
+            "PNV",
+            "SVBI"
+          ],
+          "repeats": 2000,
+          "seed": 20261205,
+          "threshold_refitted_in_bootstrap": false,
+          "intervals": {
+            "precision": {
+              "low": 0.5037037037037037,
+              "high": 0.7205526538678709,
+              "undefined_replicates": 0
+            },
+            "recall": {
+              "low": 0.022693510827443975,
+              "high": 0.06063618290258449,
+              "undefined_replicates": 0
+            }
+          }
+        }
+      },
+      "enabled_thresholds": {
+        "DH": 5.532951831817627,
+        "L": 0.6437643766403198,
+        "P": 2.213905096054077,
+        "R": 4.917059421539307,
+        "Z": 0.18966341018676758
+      }
+    },
+    "gop-calibrated-p80-v1": {
+      "source": {
+        "path": "data/apr/runs/gop-calibrated-p80-v1/report.json",
+        "sha256": "546d8a508789d2aaad2edcd7deeb3daaad8da8a921328e41c7a64e6f12e736e9"
+      },
+      "command": [
+        "/home/ivan/dev/habla/data/apr/.venv/bin/python",
+        "spikes/phonetic-evaluation/calibrate.py",
+        "--input",
+        "data/apr/runs/gop-validation-v2",
+        "--target-precision",
+        ".80",
+        "--output",
+        "data/apr/runs/gop-calibrated-p80-v1"
+      ],
+      "target_precision": 0.8,
+      "min_detections": 20,
+      "min_speakers": 3,
+      "metrics_in_sample": {
+        "TR": 249,
+        "FR": 58,
+        "FA": 4124,
+        "TA": 25326,
+        "precision": 0.8110749185667753,
+        "recall": 0.05694031557283329,
+        "f1": 0.1064102564102564,
+        "diagnostic_precision": 0.6072874493927125,
+        "diagnostic_correct": 150,
+        "diagnostic_denominator": 247,
+        "goal_met": true
+      },
+      "bootstrap_95": {
+        "unit": "speaker",
+        "speakers": [
+          "ABA",
+          "ERMS",
+          "HKK",
+          "LXC",
+          "PNV",
+          "SVBI"
+        ],
+        "repeats": 2000,
+        "seed": 20261205,
+        "threshold_refitted_in_bootstrap": false,
+        "intervals": {
+          "precision": {
+            "low": 0.7523343436894839,
+            "high": 0.8518518518518519,
+            "undefined_replicates": 0
+          },
+          "recall": {
+            "low": 0.04116331096196868,
+            "high": 0.07221510883482714,
+            "undefined_replicates": 0
+          }
+        }
+      },
+      "leave_one_speaker_out": {
+        "metrics": {
+          "TR": 227,
+          "FR": 97,
+          "FA": 4146,
+          "TA": 25287,
+          "precision": 0.7006172839506173,
+          "recall": 0.05190944431740224,
+          "f1": 0.096657440919736,
+          "diagnostic_precision": 0.600896860986547,
+          "diagnostic_correct": 134,
+          "diagnostic_denominator": 223,
+          "goal_met": true
+        },
+        "bootstrap_95": {
+          "unit": "speaker",
+          "speakers": [
+            "ABA",
+            "ERMS",
+            "HKK",
+            "LXC",
+            "PNV",
+            "SVBI"
+          ],
+          "repeats": 2000,
+          "seed": 20261205,
+          "threshold_refitted_in_bootstrap": false,
+          "intervals": {
+            "precision": {
+              "low": 0.5929203539823009,
+              "high": 0.7675112469230116,
+              "undefined_replicates": 0
+            },
+            "recall": {
+              "low": 0.02953020134228188,
+              "high": 0.07554417413572344,
+              "undefined_replicates": 0
+            }
+          }
+        }
+      },
+      "enabled_thresholds": {
+        "L": 7.057006359100342,
+        "P": 4.655224323272705,
+        "TH": 5.282622814178467,
+        "Z": 0.4175715446472168
+      }
+    },
+    "huper-calibrated-p80-v1": {
+      "source": {
+        "path": "data/apr/runs/huper-calibrated-p80-v1/report.json",
+        "sha256": "54dab01a841d59f69eec5a28a1bbe8b4e436cf736f2a42aa074dda018b26842e"
+      },
+      "command": [
+        "/home/ivan/dev/habla/data/apr/.venv/bin/python",
+        "spikes/phonetic-evaluation/calibrate.py",
+        "--input",
+        "data/apr/runs/huper-validation-v2",
+        "--target-precision",
+        ".80",
+        "--output",
+        "data/apr/runs/huper-calibrated-p80-v1"
+      ],
+      "target_precision": 0.8,
+      "min_detections": 20,
+      "min_speakers": 3,
+      "metrics_in_sample": {
+        "TR": 317,
+        "FR": 78,
+        "FA": 4056,
+        "TA": 25306,
+        "precision": 0.8025316455696202,
+        "recall": 0.07249028127143838,
+        "f1": 0.13296979865771813,
+        "diagnostic_precision": 0.7341772151898734,
+        "diagnostic_correct": 232,
+        "diagnostic_denominator": 316,
+        "goal_met": true
+      },
+      "bootstrap_95": {
+        "unit": "speaker",
+        "speakers": [
+          "ABA",
+          "ERMS",
+          "HKK",
+          "LXC",
+          "PNV",
+          "SVBI"
+        ],
+        "repeats": 2000,
+        "seed": 20261205,
+        "threshold_refitted_in_bootstrap": false,
+        "intervals": {
+          "precision": {
+            "low": 0.7031802120141343,
+            "high": 0.867579908675799,
+            "undefined_replicates": 0
+          },
+          "recall": {
+            "low": 0.05268389662027833,
+            "high": 0.08710526315789474,
+            "undefined_replicates": 0
+          }
+        }
+      },
+      "leave_one_speaker_out": {
+        "metrics": {
+          "TR": 190,
+          "FR": 91,
+          "FA": 4183,
+          "TA": 25293,
+          "precision": 0.6761565836298933,
+          "recall": 0.04344843356963183,
+          "f1": 0.08165019338203695,
+          "diagnostic_precision": 0.7446808510638298,
+          "diagnostic_correct": 140,
+          "diagnostic_denominator": 188,
+          "goal_met": false
+        },
+        "bootstrap_95": {
+          "unit": "speaker",
+          "speakers": [
+            "ABA",
+            "ERMS",
+            "HKK",
+            "LXC",
+            "PNV",
+            "SVBI"
+          ],
+          "repeats": 2000,
+          "seed": 20261205,
+          "threshold_refitted_in_bootstrap": false,
+          "intervals": {
+            "precision": {
+              "low": 0.5450703026481715,
+              "high": 0.8018374019180469,
+              "undefined_replicates": 0
+            },
+            "recall": {
+              "low": 0.01891040072039622,
+              "high": 0.07464330666480834,
+              "undefined_replicates": 0
+            }
+          }
+        }
+      },
+      "enabled_thresholds": {
+        "AW": 1.970038652420044,
+        "DH": 8.424795150756836,
+        "L": 9.140084266662598,
+        "V": 7.277291297912598,
+        "Z": 1.4006586074829102
+      }
+    },
+    "lv60-calibrated-p80-v1": {
+      "source": {
+        "path": "data/apr/runs/lv60-calibrated-p80-v1/report.json",
+        "sha256": "e71d059958f4618d2a73d68da65907cc4b93f96553691d57a005b741b2d946aa"
+      },
+      "command": [
+        "/home/ivan/dev/habla/data/apr/.venv/bin/python",
+        "spikes/phonetic-evaluation/calibrate.py",
+        "--input",
+        "data/apr/runs/lv60-validation-v1",
+        "--target-precision",
+        ".80",
+        "--output",
+        "data/apr/runs/lv60-calibrated-p80-v1"
+      ],
+      "target_precision": 0.8,
+      "min_detections": 20,
+      "min_speakers": 3,
+      "metrics_in_sample": {
+        "TR": 178,
+        "FR": 43,
+        "FA": 4195,
+        "TA": 25341,
+        "precision": 0.8054298642533937,
+        "recall": 0.04070432197576035,
+        "f1": 0.07749238136700043,
+        "diagnostic_precision": 0.5819209039548022,
+        "diagnostic_correct": 103,
+        "diagnostic_denominator": 177,
+        "goal_met": true
+      },
+      "bootstrap_95": {
+        "unit": "speaker",
+        "speakers": [
+          "ABA",
+          "ERMS",
+          "HKK",
+          "LXC",
+          "PNV",
+          "SVBI"
+        ],
+        "repeats": 2000,
+        "seed": 20261205,
+        "threshold_refitted_in_bootstrap": false,
+        "intervals": {
+          "precision": {
+            "low": 0.7758557611438184,
+            "high": 0.8394584483833615,
+            "undefined_replicates": 0
+          },
+          "recall": {
+            "low": 0.030573248407643312,
+            "high": 0.05631747884447038,
+            "undefined_replicates": 0
+          }
+        }
+      },
+      "leave_one_speaker_out": {
+        "metrics": {
+          "TR": 171,
+          "FR": 69,
+          "FA": 4202,
+          "TA": 25315,
+          "precision": 0.7125,
+          "recall": 0.03910359021266865,
+          "f1": 0.07413830479080859,
+          "diagnostic_precision": 0.543859649122807,
+          "diagnostic_correct": 93,
+          "diagnostic_denominator": 171,
+          "goal_met": true
+        },
+        "bootstrap_95": {
+          "unit": "speaker",
+          "speakers": [
+            "ABA",
+            "ERMS",
+            "HKK",
+            "LXC",
+            "PNV",
+            "SVBI"
+          ],
+          "repeats": 2000,
+          "seed": 20261205,
+          "threshold_refitted_in_bootstrap": false,
+          "intervals": {
+            "precision": {
+              "low": 0.6666434540389972,
+              "high": 0.7754010695187166,
+              "undefined_replicates": 0
+            },
+            "recall": {
+              "low": 0.0264859228362878,
+              "high": 0.0655307994757536,
+              "undefined_replicates": 0
+            }
+          }
+        }
+      },
+      "enabled_thresholds": {
+        "DH": 7.297189712524414,
+        "P": 0.8719120025634766,
+        "TH": 5.647768020629883,
+        "Z": 0.30878448486328125
+      }
+    },
+    "xeus-calibrated-p80-v1": {
+      "source": {
+        "path": "data/apr/runs/xeus-calibrated-p80-v1/report.json",
+        "sha256": "8b67acb42092cb337a8a3dc8e13dd9c6ca1e7950e631d58cfb7a7a07703fd834"
+      },
+      "command": [
+        "/home/ivan/dev/habla/data/apr/.venv/bin/python",
+        "spikes/phonetic-evaluation/calibrate.py",
+        "--input",
+        "data/apr/runs/xeus-validation-v1",
+        "--target-precision",
+        ".80",
+        "--output",
+        "data/apr/runs/xeus-calibrated-p80-v1"
+      ],
+      "target_precision": 0.8,
+      "min_detections": 20,
+      "min_speakers": 3,
+      "metrics_in_sample": {
+        "TR": 65,
+        "FR": 15,
+        "FA": 4308,
+        "TA": 25369,
+        "precision": 0.8125,
+        "recall": 0.014863937800137205,
+        "f1": 0.029193801931282282,
+        "diagnostic_precision": null,
+        "diagnostic_correct": 0,
+        "diagnostic_denominator": 0,
+        "goal_met": true
+      },
+      "bootstrap_95": {
+        "unit": "speaker",
+        "speakers": [
+          "ABA",
+          "ERMS",
+          "HKK",
+          "LXC",
+          "PNV",
+          "SVBI"
+        ],
+        "repeats": 2000,
+        "seed": 20261205,
+        "threshold_refitted_in_bootstrap": false,
+        "intervals": {
+          "precision": {
+            "low": 0.7096774193548387,
+            "high": 0.9000543478260867,
+            "undefined_replicates": 0
+          },
+          "recall": {
+            "low": 0.009767656606963101,
+            "high": 0.021183408226823623,
+            "undefined_replicates": 0
+          }
+        }
+      },
+      "leave_one_speaker_out": {
+        "metrics": {
+          "TR": 63,
+          "FR": 27,
+          "FA": 4310,
+          "TA": 25357,
+          "precision": 0.7,
+          "recall": 0.014406585867825292,
+          "f1": 0.028232130853685863,
+          "diagnostic_precision": null,
+          "diagnostic_correct": 0,
+          "diagnostic_denominator": 0,
+          "goal_met": true
+        },
+        "bootstrap_95": {
+          "unit": "speaker",
+          "speakers": [
+            "ABA",
+            "ERMS",
+            "HKK",
+            "LXC",
+            "PNV",
+            "SVBI"
+          ],
+          "repeats": 2000,
+          "seed": 20261205,
+          "threshold_refitted_in_bootstrap": false,
+          "intervals": {
+            "precision": {
+              "low": 0.5541674159323863,
+              "high": 0.8115942028985508,
+              "undefined_replicates": 0
+            },
+            "recall": {
+              "low": 0.006562235393734124,
+              "high": 0.028713741576325814,
+              "undefined_replicates": 0
+            }
+          }
+        }
+      },
+      "enabled_thresholds": {
+        "R": 5.631095886230469,
+        "Z": 0.7278594970703125
+      }
+    }
+  },
+  "selected_experimental_profile": {
+    "method": "posterior_score",
+    "thresholds": {
+      "AA": null,
+      "AE": null,
+      "AH": null,
+      "AO": null,
+      "AW": null,
+      "AY": null,
+      "B": null,
+      "CH": null,
+      "D": null,
+      "DH": null,
+      "EH": null,
+      "ER": null,
+      "EY": null,
+      "F": null,
+      "G": null,
+      "HH": null,
+      "IH": null,
+      "IY": null,
+      "JH": null,
+      "K": null,
+      "L": 7.057006359100342,
+      "M": null,
+      "N": null,
+      "NG": null,
+      "OW": null,
+      "OY": null,
+      "P": 4.655224323272705,
+      "R": null,
+      "S": null,
+      "SH": null,
+      "T": null,
+      "TH": 5.282622814178467,
+      "UH": null,
+      "UW": null,
+      "V": null,
+      "W": null,
+      "Y": null,
+      "Z": 0.4175715446472168,
+      "ZH": null
+    },
+    "target_precision": 0.8,
+    "source_report_sha256": "546d8a508789d2aaad2edcd7deeb3daaad8da8a921328e41c7a64e6f12e736e9",
+    "status": "experimental_not_approved_for_product",
+    "model": {
+      "id": "facebook/wav2vec2-xlsr-53-espeak-cv-ft",
+      "revision": "2c733782da5604684829819a5eb744c193fe9398",
+      "inventory": "ipa",
+      "alias": {},
+      "license": "Apache-2.0"
+    },
+    "evaluator_version": "w2v2-xlsr53-2c733782-gop-posterior-v1",
+    "calibration_version": "l2val-sound-p80-min20-3speakers-20261205-experimental",
+    "validity_version": "synthetic-rms-posterior-20261205-experimental",
+    "guide_version": null,
+    "product_ready": false,
+    "pending": [
+      "S01-P-01",
+      "S08-P-01",
+      "RNF-06 review",
+      "real anchors and microphone validity"
+    ],
+    "confidence_scale": "negative mean log posterior on aligned nonblank states, nats; not an error probability"
+  },
+  "selected_by_l1": {
+    "Arabic": {
+      "TR": 18,
+      "FR": 9,
+      "FA": 415,
+      "TA": 4493,
+      "precision": 0.6666666666666666,
+      "recall": 0.04157043879907621,
+      "f1": 0.0782608695652174,
+      "diagnostic_precision": 0.6470588235294118,
+      "diagnostic_correct": 11,
+      "diagnostic_denominator": 17,
+      "goal_met": false
+    },
+    "Chinese": {
+      "TR": 51,
+      "FR": 11,
+      "FA": 874,
+      "TA": 4004,
+      "precision": 0.8225806451612904,
+      "recall": 0.055135135135135134,
+      "f1": 0.1033434650455927,
+      "diagnostic_precision": 0.5490196078431373,
+      "diagnostic_correct": 28,
+      "diagnostic_denominator": 51,
+      "goal_met": true
+    },
+    "Hindi": {
+      "TR": 62,
+      "FR": 13,
+      "FA": 744,
+      "TA": 4100,
+      "precision": 0.8266666666666667,
+      "recall": 0.07692307692307693,
+      "f1": 0.14074914869466515,
+      "diagnostic_precision": 0.7049180327868853,
+      "diagnostic_correct": 43,
+      "diagnostic_denominator": 61,
+      "goal_met": true
+    },
+    "Korean": {
+      "TR": 37,
+      "FR": 10,
+      "FA": 384,
+      "TA": 4488,
+      "precision": 0.7872340425531915,
+      "recall": 0.08788598574821853,
+      "f1": 0.1581196581196581,
+      "diagnostic_precision": 0.5405405405405406,
+      "diagnostic_correct": 20,
+      "diagnostic_denominator": 37,
+      "goal_met": true
+    },
+    "Spanish": {
+      "TR": 58,
+      "FR": 7,
+      "FA": 853,
+      "TA": 4095,
+      "precision": 0.8923076923076924,
+      "recall": 0.06366630076838639,
+      "f1": 0.11885245901639344,
+      "diagnostic_precision": 0.603448275862069,
+      "diagnostic_correct": 35,
+      "diagnostic_denominator": 58,
+      "goal_met": true
+    },
+    "Vietnamese": {
+      "TR": 23,
+      "FR": 8,
+      "FA": 854,
+      "TA": 4146,
+      "precision": 0.7419354838709677,
+      "recall": 0.026225769669327253,
+      "f1": 0.05066079295154185,
+      "diagnostic_precision": 0.5652173913043478,
+      "diagnostic_correct": 13,
+      "diagnostic_denominator": 23,
+      "goal_met": true
+    }
+  },
+  "selected_sound_support": {
+    "L": {
+      "threshold": 7.057006359100342,
+      "calibration_counts": {
+        "TR": 20,
+        "FR": 5,
+        "FA": 211,
+        "TA": 957,
+        "precision": 0.8,
+        "recall": 0.08658008658008658,
+        "f1": 0.15625,
+        "diagnostic_precision": 0.3684210526315789,
+        "diagnostic_correct": 7,
+        "diagnostic_denominator": 19,
+        "goal_met": true
+      },
+      "detection_speakers": [
+        "ABA",
+        "HKK",
+        "LXC",
+        "PNV"
+      ],
+      "enabled": true
+    },
+    "P": {
+      "threshold": 4.655224323272705,
+      "calibration_counts": {
+        "TR": 20,
+        "FR": 5,
+        "FA": 68,
+        "TA": 493,
+        "precision": 0.8,
+        "recall": 0.22727272727272727,
+        "f1": 0.35398230088495575,
+        "diagnostic_precision": 0.65,
+        "diagnostic_correct": 13,
+        "diagnostic_denominator": 20,
+        "goal_met": true
+      },
+      "detection_speakers": [
+        "ABA",
+        "ERMS",
+        "HKK",
+        "LXC",
+        "PNV"
+      ],
+      "enabled": true
+    },
+    "TH": {
+      "threshold": 5.282622814178467,
+      "calibration_counts": {
+        "TR": 38,
+        "FR": 9,
+        "FA": 58,
+        "TA": 123,
+        "precision": 0.8085106382978723,
+        "recall": 0.3958333333333333,
+        "f1": 0.5314685314685315,
+        "diagnostic_precision": 0.5675675675675675,
+        "diagnostic_correct": 21,
+        "diagnostic_denominator": 37,
+        "goal_met": true
+      },
+      "detection_speakers": [
+        "ABA",
+        "ERMS",
+        "HKK",
+        "LXC",
+        "PNV",
+        "SVBI"
+      ],
+      "enabled": true
+    },
+    "Z": {
+      "threshold": 0.4175715446472168,
+      "calibration_counts": {
+        "TR": 171,
+        "FR": 39,
+        "FA": 287,
+        "TA": 486,
+        "precision": 0.8142857142857143,
+        "recall": 0.37336244541484714,
+        "f1": 0.5119760479041916,
+        "diagnostic_precision": 0.6374269005847953,
+        "diagnostic_correct": 109,
+        "diagnostic_denominator": 171,
+        "goal_met": true
+      },
+      "detection_speakers": [
+        "ABA",
+        "ERMS",
+        "HKK",
+        "LXC",
+        "PNV",
+        "SVBI"
+      ],
+      "enabled": true
+    }
+  },
+  "validity": {
+    "source": {
+      "path": "data/apr/runs/anchor-validity-synthetic-v1/report.json",
+      "sha256": "d2b4c2752068b683b856c98c740312e1ff6b3dea1b8b9bce0e744a89f19ac876"
+    },
+    "purpose": "synthetic_validity_calibration_not_product_acceptance",
+    "date": "2026-12-05T23:22:00.646454+00:00",
+    "command": [
+      "/home/ivan/dev/habla/data/apr/.venv/bin/python",
+      "spikes/phonetic-evaluation/validity.py",
+      "--output",
+      "data/apr/runs/anchor-validity-synthetic-v1",
+      "--device",
+      "cuda:0"
+    ],
+    "script_sha256": "5691019eea14e8cfb0eda33674c98bde73311574edd0239914d8e31b74701b27",
+    "source_report_sha256": "12904fb2c8e81ff17fb7979935cbbbf026bd378ba9a22d432559198a18d634e7",
+    "model": {
+      "id": "facebook/wav2vec2-xlsr-53-espeak-cv-ft",
+      "revision": "2c733782da5604684829819a5eb744c193fe9398"
+    },
+    "augmentation": "first 20 utterances per validation speaker; truncate to first 25%; seed 20261205+i",
+    "profile": {
+      "min_rms": 0.001,
+      "min_coverage": 0.0,
+      "max_mean_posterior": 3.0
+    },
+    "metrics": {
+      "valid_denominator": 900,
+      "invalid_denominator": 480,
+      "false_invalid": 0,
+      "false_valid": 0,
+      "false_invalid_rate": 0.0,
+      "false_valid_rate": 0.0
+    },
+    "bootstrap_95": {
+      "unit": "speaker",
+      "seed": 20261205,
+      "repeats": 2000,
+      "false_invalid_rate_95": [
+        0.0,
+        0.0
+      ],
+      "false_valid_rate_95": [
+        0.0,
+        0.0
+      ]
+    },
+    "leave_one_speaker_out": {
+      "ABA": {
+        "profile": {
+          "min_rms": 0.001,
+          "min_coverage": 0.0,
+          "max_mean_posterior": 3.0
+        },
+        "metrics": {
+          "valid_denominator": 150,
+          "invalid_denominator": 80,
+          "false_invalid": 0,
+          "false_valid": 0,
+          "false_invalid_rate": 0.0,
+          "false_valid_rate": 0.0
+        }
+      },
+      "ERMS": {
+        "profile": {
+          "min_rms": 0.001,
+          "min_coverage": 0.0,
+          "max_mean_posterior": 3.0
+        },
+        "metrics": {
+          "valid_denominator": 150,
+          "invalid_denominator": 80,
+          "false_invalid": 0,
+          "false_valid": 0,
+          "false_invalid_rate": 0.0,
+          "false_valid_rate": 0.0
+        }
+      },
+      "HKK": {
+        "profile": {
+          "min_rms": 0.001,
+          "min_coverage": 0.0,
+          "max_mean_posterior": 3.0
+        },
+        "metrics": {
+          "valid_denominator": 150,
+          "invalid_denominator": 80,
+          "false_invalid": 0,
+          "false_valid": 0,
+          "false_invalid_rate": 0.0,
+          "false_valid_rate": 0.0
+        }
+      },
+      "LXC": {
+        "profile": {
+          "min_rms": 0.001,
+          "min_coverage": 0.0,
+          "max_mean_posterior": 3.0
+        },
+        "metrics": {
+          "valid_denominator": 150,
+          "invalid_denominator": 80,
+          "false_invalid": 0,
+          "false_valid": 0,
+          "false_invalid_rate": 0.0,
+          "false_valid_rate": 0.0
+        }
+      },
+      "PNV": {
+        "profile": {
+          "min_rms": 0.001,
+          "min_coverage": 0.0,
+          "max_mean_posterior": 3.0
+        },
+        "metrics": {
+          "valid_denominator": 150,
+          "invalid_denominator": 80,
+          "false_invalid": 0,
+          "false_valid": 0,
+          "false_invalid_rate": 0.0,
+          "false_valid_rate": 0.0
+        }
+      },
+      "SVBI": {
+        "profile": {
+          "min_rms": 0.001,
+          "min_coverage": 0.0,
+          "max_mean_posterior": 3.0
+        },
+        "metrics": {
+          "valid_denominator": 150,
+          "invalid_denominator": 80,
+          "false_invalid": 0,
+          "false_valid": 0,
+          "false_invalid_rate": 0.0,
+          "false_valid_rate": 0.0
+        }
+      }
+    },
+    "by_case": {
+      "different_text": {
+        "valid_denominator": 0,
+        "invalid_denominator": 120,
+        "false_invalid": 0,
+        "false_valid": 0,
+        "false_invalid_rate": null,
+        "false_valid_rate": 0.0
+      },
+      "noise_only": {
+        "valid_denominator": 0,
+        "invalid_denominator": 120,
+        "false_invalid": 0,
+        "false_valid": 0,
+        "false_invalid_rate": null,
+        "false_valid_rate": 0.0
+      },
+      "original": {
+        "valid_denominator": 900,
+        "invalid_denominator": 0,
+        "false_invalid": 0,
+        "false_valid": 0,
+        "false_invalid_rate": 0.0,
+        "false_valid_rate": null
+      },
+      "silence": {
+        "valid_denominator": 0,
+        "invalid_denominator": 120,
+        "false_invalid": 0,
+        "false_valid": 0,
+        "false_invalid_rate": null,
+        "false_valid_rate": 0.0
+      },
+      "truncated_25_percent": {
+        "valid_denominator": 0,
+        "invalid_denominator": 120,
+        "false_invalid": 0,
+        "false_valid": 0,
+        "false_invalid_rate": null,
+        "false_valid_rate": 0.0
+      }
+    },
+    "valid_with_pronunciation_errors": {
+      "valid_denominator": 865,
+      "invalid_denominator": 0,
+      "false_invalid": 0,
+      "false_valid": 0,
+      "false_invalid_rate": 0.0,
+      "false_valid_rate": null
+    },
+    "noisy_speech_unlabeled": {
+      "count": 120,
+      "accepted": 72
+    },
+    "limitations": [
+      "Negativos sintéticos, sin anotación de micrófono/anclas reales con B.",
+      "1% es un objetivo técnico exploratorio, no un umbral de aceptación acordado.",
+      "No se usa la cantidad de errores fonéticos como motivo de invalidez."
+    ]
+  },
+  "environment_lock_sha256": "c756fefdf31ee37e0b828bb5e0dcc00c2dcf2eb2eeb59c1fd87b2e307e2712e7",
+  "source_files_sha256": {
+    "adapter.py": "f5a0ff2dc0149d837027af1ee93a3bcf239c41d55bb4cdc718341acb7a32ccc5",
+    "calibrate.py": "673c19ddd61b5756c91a3a9ee505cc210960552e32e72acc70755cfe6153041c",
+    "ctc_gop.py": "7f7e2cfc584e799e42ab284d1d6ee94cb6f05998e3c3c8d4725ab3bcf6e035f8",
+    "evaluate.py": "da3595fa31bf07e5f31b568bc8a2456088859dabdd04dd690b3ff0d1ea06a8be",
+    "metrics.py": "ccda98bdf82e6abaf8ee771fd2e9c5237b7713088459725241976433b9c28ab0",
+    "phonetics.py": "f8a3ac9e6229491793778e88bfebf73b5c68e658b5fb595b1c11adc82b439b1e",
+    "prepare.py": "118e343a3192be8c3fab66ab4dcabe10609b9a54e6cda716d987f069a797ad82",
+    "rescore_ctc.py": "9d18decf56e9d18e29859eba8f076d52627f2137fbabfea0d9fd849272053d42",
+    "rescore_free.py": "a874a11294a205572d0a5a18639e3f059bb63899fd3c309d5032976873e47778",
+    "smoke.py": "c58697fdb632ba62120522db454258bce517ce46187d9aea8c10ba0cc8ffea67",
+    "test_adapter.py": "f4e1ba738ae7cb1038b8e8e5ecca98a7efca791a8bbfe5f148a52ce405d2d8ea",
+    "test_calibrate.py": "0a7bc6b65cec338a84d3406f4c03d937eb5f82241e87c4c39ec45e228c5e5b19",
+    "test_ctc_gop.py": "43bf4c3447bd78f7e6f644b6aded65204086e1b15368ff882cc42f8d66bd0f37",
+    "test_free.py": "d925388b0f86f33f87e288cb9515391c67312bf7f540435347608deac2a8c94f",
+    "test_phonetics.py": "8d3cbd236f1a926e9fca36b3ea44d73f1d7467bb491e0fe115dba2a95ac55223",
+    "test_validity.py": "106b970ceb73cd599be12546aae8f47e83e286d152c1392538c9f2770d3a19bc",
+    "test_xeus.py": "c6fd08dae864690fc49cb588faf66feccd6ea6669f733742e729bc5295a8daff",
+    "validity.py": "5691019eea14e8cfb0eda33674c98bde73311574edd0239914d8e31b74701b27",
+    "xeus.py": "9f4224aed31bccc8aeb20723581e414a8820f71f8b93f5f206d09fefbcab4743"
+  },
+  "smoke": {
+    "purpose": "technical_smoke_only_no_quality_claim",
+    "created_at": "2026-12-05T22:30:13.695127+00:00",
+    "command": [
+      "/home/ivan/dev/habla/data/apr/.venv/bin/python",
+      "spikes/phonetic-evaluation/smoke.py",
+      "--audio",
+      "data/apr/samples/librispeech/1272-128104-0000.flac",
+      "--output",
+      "data/apr/runs/base-smoke-5090",
+      "--device",
+      "cuda:1"
+    ],
+    "script_sha256": "c58697fdb632ba62120522db454258bce517ce46187d9aea8c10ba0cc8ffea67",
+    "model": {
+      "id": "facebook/wav2vec2-xlsr-53-espeak-cv-ft",
+      "revision": "2c733782da5604684829819a5eb744c193fe9398",
+      "license_declared": "apache-2.0"
+    },
+    "input": {
+      "path": "data/apr/samples/librispeech/1272-128104-0000.flac",
+      "sha256": "4e25e22555cd16e90edb0a3b49fdcf1fe652b2a1250ab643634db33895c75b41",
+      "original_rate_hz": 16000,
+      "original_channels": 1,
+      "model_rate_hz": 16000,
+      "duration_seconds": 5.855
+    },
+    "environment": {
+      "python": "3.12.12",
+      "platform": "Linux-7.3.6-arch1-2-x86_64-with-glibc2.44",
+      "packages": {
+        "torch": "2.14.1+cu130",
+        "transformers": "5.26.0",
+        "huggingface-hub": "2.6.0",
+        "numpy": "2.5.5",
+        "scipy": "1.18.1",
+        "soundfile": "0.14.0"
+      },
+      "device": "cuda:1",
+      "torch_cuda": "13.0",
+      "gpu": "NVIDIA GeForce RTX 5090",
+      "driver_inventory": "0, NVIDIA GeForce RTX 4090, 620.85.02, 24564 MiB\n1, NVIDIA GeForce RTX 5090, 620.85.02, 32607 MiB"
+    },
+    "inference_dtype": "torch.float32",
+    "transcription_ipa": "m ɪ s t ɚ k w ɪ l t ɚ ɪ z ð ɪ ɐ p ɑː s əl l ʌ v ð ə m ɪ d əl k l æ s ɪ z æ n d w iː aʊ ɡ l æ d t ə w ɛ l k ə m h ɪ z ɡ ɑː s p ə",
+    "logits_shape": [
+      292,
+      392
+    ],
+    "logits_sha256": "d8ad87acf2631789784f81557c06b2e41a6001e1579a554faa102d5d3b9df6a7",
+    "blank_id": 0,
+    "timing": {
+      "load_seconds_including_download_if_needed": 28.018600001000095,
+      "first_forward_seconds": 13.890460443000165,
+      "warm_forward_seconds": [
+        0.012999724999872342,
+        0.012921976000143331,
+        0.012999628999978086
+      ],
+      "warm_median_rtf": 0.00222026114431735,
+      "scope": "forward_only_excludes_preprocessing_decoding_and_serialization"
+    },
+    "peak_cuda_allocated_bytes": 1436481536,
+    "limitations": [
+      "Sin anotación fonética de referencia: no calcula PER, precisión ni recall.",
+      "No implementa GOP, validez de anclas ni el adaptador productivo.",
+      "Repeticiones técnicas: no son el estudio de latencia RNF-01."
+    ]
+  },
+  "checks": {
+    "identical_units_and_labels_across_four_models": 29757,
+    "cpu_cuda_af_sd_max_difference_on_ABA_arctic_b0469": 0.0,
+    "unit_tests_passed": 26,
+    "compileall": "passed",
+    "local_links": "checked separately"
+  },
+  "limitations": [
+    "Validation explored; held-out validation speaker analysis is not independent final test.",
+    "One speaker per L1; no low-bias or pedagogical-efficacy claim.",
+    "Source checkpoint training provenance not exhaustively audited.",
+    "Xeus uses an atomic IPA projection; no observed-phone diagnostic precision.",
+    "Synthetic validity negatives are strong; microphone and final anchors remain untested.",
+    "Raw logits, predictions and complete reports remain local, identified above by hashes."
+  ]
+}
