@@ -11,12 +11,14 @@ Modelos, versiones y mediciones en [MVP-VOZ.md](../experiments/MVP-VOZ.md). Revi
 
 El recorrido de [D-21](../REQUIREMENTS.md):
 
-1. El estudiante elige nivel, tema y duración.
-2. Conversa por voz con el tutor (Gemma 4 31B en llama-server, Cohere Transcribe 2.0 nano y Libra-TTS).
-3. Ve en vivo la IPA que oye el reconocedor.
-4. Al vencer el plazo, el tutor termina su respuesta, se despide y anuncia la corrección.
-5. Repasa hasta 3 temas de gramática o vocabulario por repetición guiada, con 2 intentos por tema.
-6. La pantalla final resume los temas y enlaza al informe.
+1. El estudiante elige nivel, tema, duración y tiempo para pensar (1, 1,5 o 2,5 s de silencio cierran su turno).
+2. El tutor se presenta con un texto fijo (`INTRO`) que termina preguntando el nombre del estudiante; el reloj arranca al terminar. Gemma saluda por el nombre y lo usa de vez en cuando, también en la despedida; no se guarda entre prácticas.
+3. Conversa por voz con el tutor (Gemma 4 31B en llama-server, Cohere Transcribe 2.0 nano y Libra-TTS).
+   Si vuelve a hablar mientras el tutor prepara o empieza la respuesta, el tutor se calla y la continuación se une a su turno.
+4. Al terminar cada turno, ve palabra por palabra la IPA que oye el reconocedor.
+5. Al vencer el plazo nada se corta: el estudiante termina su idea (tope de 20 s) o el tutor su respuesta, y entonces el tutor se despide y anuncia la corrección (`test_time_up_lets_the_student_finish_before_the_farewell`).
+6. Repasa hasta 3 temas de gramática o vocabulario por repetición guiada, con 2 intentos por tema.
+7. La pantalla final resume los temas y enlaza al informe.
 
 | Pieza | Archivos |
 | --- | --- |
@@ -33,7 +35,7 @@ El recorrido de [D-21](../REQUIREMENTS.md):
 | Comprobación | Resultado |
 | --- | --- |
 | `uv run --locked pytest` | Ver [estado final](#estado-final-de-las-comprobaciones). Sin GPU: simuladores y servicios falsos (`httpx.MockTransport`). |
-| `npm test` | 5/5 |
+| `npm test` | 8/8 |
 | `npm run build` | OK |
 | `~/modelos-habla/venv-voz/bin/python -m compileall -q servicios` | OK |
 | Recorrido real sin navegador (`servicios/recorrido.py`) | OK: apertura, 4 turnos, despedida que anuncia la corrección, 3 temas, acierto, dos fallos con pista que pasan a repaso, acierto, informe publicado y audio temporal borrado. |
@@ -58,7 +60,9 @@ Las pruebas añadidas cubren lo que pide el prompt del MVP:
   - `test_voice_failure_manual_retry_keeps_deadline`;
   - `test_report_retry_and_retention`.
 - **Cancelación durante la corrección:** `test_cancel_during_correction_prevents_late_publish`.
-- **Micrófono** (pre-roll, ruidos cortos y semidúplex): `web/tests/microphone.test.js`.
+- **Presentación y reloj:** `test_tutor_introduces_itself_before_the_clock_starts`.
+- **Retomar la palabra** antes de la transcripción (se transcribe todo junto) y mientras el tutor piensa (se descarta su respuesta): `test_student_resumes_before_transcription_and_both_parts_join` y `test_student_resumes_while_the_tutor_thinks`.
+- **Micrófono** (pre-roll, ruidos cortos, tiempo para pensar y retomar la palabra con voz fuerte y sostenida): `web/tests/microphone.test.js`.
 
 ## Criterios
 
@@ -69,7 +73,7 @@ Solo se citan los criterios con evidencia en esta rama. Las pruebas son con simu
 | S05-CA-02 | El turno del estudiante se asocia a su práctica y se transcribe (pruebas y recorrido real). Que no se procese fuera de `conversation` y `correction` solo se leyó en el código, sin prueba dedicada. | Parcial, sin navegador |
 | S05-CA-06 | La fonética, que es el análisis lento del MVP, no retrasa al tutor. | Comprobado con simuladores |
 | S05-CA-07 | Un fallo de ASR, tutor o TTS (y del servicio real, convertido en `PlatformError` reintentable) emite `practice.error` y solo el reintento manual continúa. | Comprobado con simuladores y servicios falsos |
-| S05-CA-05 | Interrumpir al tutor no está en el MVP: el cliente es semidúplex y no escucha mientras el tutor habla. | **No cumple** (fuera del alcance de D-21) |
+| S05-CA-05 | El estudiante retoma la palabra con voz fuerte y sostenida (umbral más alto para no confundir el eco del tutor); el tutor se calla y su turno queda interrumpido. Probado con simuladores; la prueba en el navegador con micrófono está pendiente. Sin auriculares, el eco podría cortar al tutor. | Parcial |
 | S09-CA-03 | Solo sobreviven las citas literales del estudiante. | Comprobado con simuladores |
 | S09-CA-05 | Publicación única y limpieza de temporales (con simuladores y en el recorrido real); una cancelación durante la corrección impide publicar (solo con simuladores). | Comprobado |
 | S09-CA-06 | Si el análisis falla, se ofrece reintento; si se agota, la práctica queda incompleta sin informe. | Comprobado con simuladores |
@@ -159,19 +163,37 @@ La hizo un agente revisor el 2026-12-08 siguiendo la pauta [revisión de ramas](
 
 El `main` local está desactualizado; el PR debe compararse con `origin/main`.
 
-## Estado final de las comprobaciones
+## Fallo en la prueba con micrófono (2026-12-08)
 
-Corrida del 2026-12-08, tras los arreglos de la revisión:
+En dos prácticas con micrófono, el TTS falló a mitad de la conversación (`TTS_UNAVAILABLE`, `torch.OutOfMemoryError` en Libra-TTS) y la práctica quedó incompleta al vencer la ventana de reintento.
 
-- `uv run --locked pytest`: 47 passed en 3 corridas seguidas;
-- `npm test`: 5/5;
+**Causa:** el servicio de voz ejecutaba los modelos en el grupo genérico de hilos de asyncio. Cada hilo nuevo que tocaba la GPU creaba su propio contexto de cuBLAS con memoria reservada, así que la VRAM crecía durante la sesión hasta que Libra, que comparte GPU con llama-server, se quedaba sin margen. Una prueba de carga lo reprodujo: 10 de 40 pedidos fallaron con `CUBLAS_STATUS_ALLOC_FAILED`.
+
+**Arreglo** en [`servicios/voz/servicio.py`](../../servicios/voz/servicio.py) y [`servicios/servidores.sh`](../../servicios/servidores.sh):
+
+- un hilo fijo por modelo;
+- `PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True`;
+- si Libra se queda sin memoria, libera la caché y reintenta; si vuelve a fallar, sintetiza la frase en dos mitades.
+
+**Comprobación:**
+
+- dos rondas de la misma prueba de carga (40 pedidos cada una, 30 síntesis de frases largas junto con 10 generaciones de Gemma): 80/80 sin errores y sin crecimiento de VRAM entre rondas;
+- el recorrido real funciona igual que antes.
+
+
+
+Corrida del 2026-12-08, tras añadir la presentación, el tiempo para pensar y retomar la palabra:
+
+- `uv run --locked pytest`: 51 passed en 3 corridas seguidas;
+- `npm test`: 8/8;
 - `npm run build`: OK;
 - `compileall` de `servicios`: OK;
 - `git diff --check` y los enlaces locales: sin errores;
 - recorrido real con `servicios/recorrido.py` y los modelos:
   - igual que antes: 3 temas, acierto, dos fallos con pista que pasan a repaso, acierto, informe publicado y sin audio temporal;
-  - temas listos 13,4 s después del cierre;
-  - respuesta del tutor entre 566 y 976 ms en 4 turnos;
+  - la apertura empieza con la presentación fija (primer audio a 277 ms), sigue la pregunta de Gemma y el reloj arranca al terminar;
+  - temas listos 14,5 s después del cierre;
+  - respuesta del tutor entre 826 y 860 ms en 4 turnos;
 - servicio de voz: un pedido con `Origin` ajeno devuelve 403 y `rate: 0` devuelve 422.
 
 Los recorridos con micrófono siguen pendientes.

@@ -80,7 +80,7 @@ Medida con [`servicios/recorrido.py --latencia 4`](../../servicios/recorrido.py)
 - **Corrida anterior** con otro script (audio de Libra remuestreado desde 24 kHz): p50 756 ms y p95 1032 ms (n = 20).
 - **Diferencias con [METRICS §7](METRICS.md#7-latencia-rnf-01):**
   - son 20 turnos, no 100;
-  - el punto de partida es la marca de fin de turno, no el fin de la voz: el navegador la envía tras 700 ms de silencio (VAD por energía, umbral RMS 0,02), así que el estudiante espera unos 1,4 s en total;
+  - el punto de partida es la marca de fin de turno, no el fin de la voz: el navegador la envía tras el «tiempo para pensar» que elige el estudiante (1, 1,5 o 2,5 s de silencio; VAD por energía, umbral RMS 0,02). Con el valor por defecto, el estudiante espera unos 2,2 s en total. La medición es de cuando la pausa era de 700 ms; el tiempo del servidor no cambia;
   - el punto final es el aviso `tutor.audio_started`, que sale cuando la primera frase ya está sintetizada y justo antes de enviar su primer frame; no es el primer audio audible, y el cliente añade unos 0,2 s de margen.
 
   Aun así, cumple la referencia propuesta (p95 < 2 s).

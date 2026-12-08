@@ -79,7 +79,7 @@ Requiere Linux, GPU NVIDIA y los modelos y entornos de `~/modelos-habla` (`HABLA
    HABLA_MODE=real uv run --locked python -m uvicorn habla.app:app --host 127.0.0.1 --port 8000 --ws-max-size 8192
    ```
 
-3. Abre la práctica y permite el micrófono. Usa auriculares si puedes: el micrófono no escucha mientras habla el tutor (semidúplex), y el turno termina tras 0,7 s de pausa.
+3. Abre la práctica y permite el micrófono. Usa auriculares si puedes: el turno termina tras la pausa que elijas en «Tiempo para pensar» (1, 1,5 o 2,5 s) y, si vuelves a hablar fuerte mientras el tutor responde, el tutor se calla y continúas tu turno; sin auriculares, su voz podría cortarlo.
 
 El servicio de voz (`servicios/voz/servicio.py`) corre en su propio entorno (`venv-voz`: torch 2.15 y la rama main de transformers) y la API lo llama por HTTP. Si no está instalado `espeak-ng`, usa la libespeak-ng que trae `piper-tts` para la IPA esperada. Para usar la de Ivan, instala el paquete del sistema (`sudo apt install espeak-ng`). Mediciones y versiones en [MVP-VOZ.md](docs/experiments/MVP-VOZ.md).
 
