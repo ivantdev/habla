@@ -214,6 +214,66 @@ class Orchestrator:
             "error": None if clean else self._cleanup_error().body(),
         })
 
+    def finish(self, practice_id: str, version: int) -> Operation:
+        """Cierre solicitado por el estudiante: detiene la voz y conserva el informe (D-21)."""
+        run = self._run(practice_id, version)
+        if run.view.status not in {Status.READY, Status.CONVERSATION, Status.CORRECTION, Status.ERROR}:
+            raise state_conflict()
+        # El último turno puede estar grabándose o esperando ASR. Se recupera en
+        # el trabajo de cierre, sin seguir generando una respuesta del tutor.
+        conversation = run.view.status == Status.CONVERSATION or (
+            run.incident is not None and run.incident.resume == Status.CONVERSATION
+        )
+        capture = (run.capture or run.reply) if conversation else None
+        stopped = [task for task in (run.task, run.generation.task if run.generation else None)
+                   if task and not task.done()]
+        self._cancel_job(run)
+        self._stop_tutor(run)
+        run.capture = None
+        run.reply = None
+        run.closing = True
+        run.incident = None
+        run.processing_since = self.clock.monotonic()
+        operation = Operation(id=str(uuid4()), type="finish", status="running", resource_id=practice_id)
+        self.store.fail_open_operations(practice_id, PlatformError(
+            409, "PRACTICE_ENDED", "La práctica ha terminado.",
+        ).body())
+        self._move(run, Status.PROCESSING, operation=operation)
+
+        async def complete(retry: bool, current_version: int) -> None:
+            await asyncio.gather(*stopped, return_exceptions=True)
+            if capture and capture.recording and not capture.transcribed:
+                pcm = capture.prefix + capture.recording.path.read_bytes()
+                result = await self.adapters.asr(pcm, retry)
+                if not self._is_current(run, current_version):
+                    return
+                if result["text"]:
+                    self.audio.mark_available(capture.recording, capture.frames * 20)
+                    self._turn(run, capture.turn_id, "student", result["text"], "final", capture.recording,
+                               capture.start_ms, capture.start_ms + capture.frames * 20)
+                capture.transcribed = True
+            if run.correction is None:
+                if not guide.student_texts(self.records.turns(practice_id)):
+                    topics = []
+                else:
+                    task = run.analysis
+                    if task is None or (task.done() and (task.cancelled() or task.exception())):
+                        task = run.analysis = self._background(self._analyze(run, retry))
+                    topics = await asyncio.shield(task)
+                if not self._is_current(run, current_version):
+                    return
+                run.correction = CorrectionState(ready=True, active=None, topics=topics)
+            run.correction = run.correction.model_copy(update={
+                "active": None,
+                "topics": [topic.model_copy(update={"status": "review"})
+                           if topic.status in {"pending", "active"} else topic
+                           for topic in run.correction.topics],
+            })
+            await self._publish(run)(retry, current_version)
+
+        self._launch(run, complete, operation=operation)
+        return operation
+
     def retry(self, practice_id: str, command: RetryCommand) -> Operation:
         run = self._run(practice_id, command.state_version)
         incident = run.incident
@@ -457,30 +517,33 @@ class Orchestrator:
     def _is_current(self, run: Run, version: int) -> bool:
         return self.live is run and run.view.state_version == version
 
-    def _launch(self, run: Run, work: Work, retrying: Operation | None = None) -> None:
+    def _launch(
+        self, run: Run, work: Work, retrying: Operation | None = None, *, operation: Operation | None = None,
+    ) -> None:
         version = run.view.state_version
         resume = run.view.status
+        current_operation = retrying or operation
 
         async def invoke() -> None:
             try:
                 async with asyncio.timeout(self.settings.model_seconds):
                     await work(retrying is not None, version)
-                if retrying and run.view.status != Status.INCOMPLETE:
-                    self.store.operation(run.view.id, retrying.model_copy(update={"status": "succeeded"}))
+                if current_operation and run.view.status != Status.INCOMPLETE:
+                    self.store.operation(run.view.id, current_operation.model_copy(update={"status": "succeeded"}))
             except TimeoutError:
                 self._job_failed(run, version, resume, work, retrying, PlatformError(
                     504, "DEADLINE_EXCEEDED", "La operación excedió el tiempo permitido.", retryable=True,
-                ))
+                ), operation)
             except PlatformError as error:
-                self._job_failed(run, version, resume, work, retrying, error)
+                self._job_failed(run, version, resume, work, retrying, error, operation)
             except (OSError, sqlite3.Error) as error:
                 logger.warning("practice_work_failed id=%s cause=%s", run.view.id, type(error).__name__)
-                self._job_failed(run, version, resume, work, retrying, self._cleanup_error())
+                self._job_failed(run, version, resume, work, retrying, self._cleanup_error(), operation)
             except Exception:  # un defecto no debe dejar la práctica colgada sin aviso
                 logger.exception("practice_work_crashed id=%s", run.view.id)
                 self._job_failed(run, version, resume, work, retrying, PlatformError(
                     500, "INTERNAL_ERROR", "Falló una operación interna.", retryable=True,
-                ))
+                ), operation)
             finally:
                 if run.task is asyncio.current_task():
                     run.task = None
@@ -489,12 +552,14 @@ class Orchestrator:
 
     def _job_failed(
         self, run: Run, version: int, resume: Status, work: Work,
-        retrying: Operation | None, error: PlatformError,
+        retrying: Operation | None, error: PlatformError, operation: Operation | None = None,
     ) -> None:
         if not self._is_current(run, version):
             return
+        current_operation = retrying or operation
         operation = Operation(
-            id=retrying.id if retrying else str(uuid4()), type=retrying.type if retrying else resume.value,
+            id=current_operation.id if current_operation else str(uuid4()),
+            type=current_operation.type if current_operation else resume.value,
             status="failed", resource_id=run.view.id, error=error.body(),
         )
         can_retry = error.retryable and retrying is None

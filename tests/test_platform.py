@@ -587,6 +587,80 @@ def test_cancel_during_correction_prevents_late_publish(tmp_path):
         assert not list((tmp_path / "audio").iterdir())
 
 
+@pytest.mark.parametrize("stage", ["empty", "recording", "asr", "tutor", "correction"])
+def test_finish_early_publishes_report_and_keeps_the_last_turn(tmp_path, monkeypatch, stage):
+    original_asr = Simulators.asr
+    blocked = False
+
+    async def delayed_asr(self, pcm, retry):
+        nonlocal blocked
+        if stage == "asr" and not blocked:
+            blocked = True
+            await asyncio.sleep(30)  # finish debe cancelar y recuperar esta transcripción
+        return await original_asr(self, pcm, retry)
+
+    monkeypatch.setattr(Simulators, "asr", delayed_asr)
+    clock = TestClock()
+    with client(Settings(tmp_path), clock) as session, started(session) as (view, stream):
+        path = f"practices/{view['id']}"
+        turn_id = None
+        if stage != "empty":
+            turn_id = stream.turn(end=stage != "recording")
+        if stage == "asr":
+            deadline = time.monotonic() + 2
+            while not blocked:
+                assert time.monotonic() < deadline
+                time.sleep(.01)
+        if stage in {"tutor", "correction"}:
+            stream.get("tutor.audio_started")
+        if stage == "correction":
+            stream.get("tutor.audio_ended")
+            view, _ = to_correction(session, clock, view, stream)
+        view = practice(session, view["id"])
+        response = session.post(f"{path}/finish", json={"state_version": view["state_version"]})
+        assert response.status_code == 202, response.text
+        operation = response.json()
+        assert operation["type"] == "finish"
+        completed = wait_for(session, view["id"], "completed")
+        assert stream.get("report.ready")["payload"]["report_id"] == completed["report_id"]
+        report = session.get(f"{path}/report").json()
+        vocabulary = report["categories"]["vocabulary"]
+        if stage == "empty":
+            assert vocabulary["status"] == "not_evaluated"
+        else:
+            assert [(item["turn_id"], item["student_quote"], item["repetition"])
+                    for item in vocabulary["observations"]] == [(turn_id, "I like this place", "review")]
+        assert not list((tmp_path / "audio").iterdir())
+        assert session.get("history").json()["items"][0]["report_available"]
+        with connect(tmp_path) as db:
+            saved = json.loads(db.execute("SELECT data FROM operations WHERE id = ?", (operation["id"],)).fetchone()[0])
+            assert saved["status"] == "succeeded"
+        assert session.post(f"{path}/finish", json={"state_version": completed["state_version"]}).status_code == 409
+        assert create(session)  # el cierre también libera el cupo
+
+
+@pytest.mark.parametrize("scenario,outcome", [
+    ("report_fail_once", "completed"), ("commit_fail_once", "completed"), ("report_unavailable", "incomplete"),
+])
+def test_finish_early_retries_without_publishing_an_incomplete_report(tmp_path, scenario, outcome):
+    with client(Settings(tmp_path, mode="demo", scenario=scenario), TestClock()) as session, started(session) as (view, stream):
+        stream.turn()
+        stream.get("tutor.audio_ended")
+        path = f"practices/{view['id']}"
+        assert session.post(f"{path}/finish", json={"state_version": view["state_version"]}).status_code == 202
+        error = stream.get("practice.error")["payload"]
+        failed = wait_for(session, view["id"], "recoverable_error")
+        assert error["resume_state"] == "processing"
+        assert session.get(f"{path}/report").status_code == 409
+        assert session.post(f"{path}/retry", json={
+            "state_version": failed["state_version"], "operation_id": error["operation_id"],
+        }).status_code == 202
+        result = wait_for(session, view["id"], outcome)
+        assert session.get(f"{path}/report").status_code == (200 if outcome == "completed" else 409)
+        assert not list((tmp_path / "audio").iterdir())
+        assert (result["report_id"] is not None) == (outcome == "completed")
+
+
 def test_corpus_copies_report_and_conversation_before_cleanup(tmp_path):
     clock = TestClock()
     with client(Settings(tmp_path, corpus_member="fixture-A"), clock) as session, started(session) as (view, stream):

@@ -6,7 +6,7 @@ import { EmptyState, PageHeading, StatusBadge } from "./ui.jsx";
 
 const formatDate = new Intl.DateTimeFormat("es", { dateStyle: "medium", timeStyle: "short" });
 const categories = {
-  pronunciation: { name: "Pronunciación", id: "pronunciacion", description: "Este MVP no la evalúa: la fonética en vivo solo muestra lo que oye el reconocedor." },
+  pronunciation: { name: "Pronunciación", id: "pronunciacion", description: "Puedes consultar la transcripción fonética durante la conversación." },
   grammar: { name: "Gramática", id: "gramatica", description: "Observaciones basadas en la transcripción." },
   vocabulary: { name: "Vocabulario", id: "vocabulario", description: "Uso de palabras y expresiones en la conversación." },
 };

@@ -9,7 +9,7 @@
 - eSpeak recibe también la frase completa. Sus grupos se asignan a palabras únicamente si conservan el número de fronteras y cada grupo difiere como máximo en una unidad normalizada de alguna referencia aislada o del léxico de esa palabra. Si falla esa comprobación, se usan las referencias aisladas y las variantes disponibles. Esta salvaguarda no constituye una alineación contextual validada: tampoco resuelve todos los homógrafos.
 - Hay variantes explícitas para `a`, `the`, `to`, `and`, `can`, `for`, `bought` y `read`. Se extraen de los datos de CMUdict distribuidos con `cmudict==1.1.3`; solo se incluyen esas ocho entradas y sus alternativas, junto con [la licencia de los datos](../../spikes/phonetic-evaluation/reference-variants-LICENSE.txt). El [archivo](../../spikes/phonetic-evaluation/reference-variants.json) conserva versión y hash SHA-256 del diccionario fuente. No se incorpora el wrapper Python ni otra dependencia. ARPAbet se convierte con el inventario existente, preservando AH0 como schwa; no se evalúa estrés léxico.
 - Se elige la referencia con menor distancia, conservando todas las alternativas y la procedencia de la seleccionada. Una coincidencia con una alternativa lexical no demuestra que fuera la intención del hablante. No se generan variantes a partir del audio para obligar una coincidencia.
-- Sensibilidad alta/media/baja: las diferencias de hasta 0/1/2 unidades, respectivamente, reciben subrayado tenue; las mayores conservan resaltado ámbar. Es una tolerancia **visual y experimental**, no un porcentaje de acierto ni un umbral de confianza calibrado. Las diferencias pequeñas siguen visibles y no pasan a ser aciertos.
+- Tolerancia interna fija de una unidad: las diferencias de hasta una unidad reciben subrayado tenue; las mayores conservan resaltado ámbar. No hay selector de sensibilidad en el producto. Es una tolerancia **visual y experimental**, no un porcentaje de acierto ni un umbral de confianza calibrado. Las diferencias pequeñas siguen visibles y no pasan a ser aciertos. La interfaz muestra «Pronunciación» y una leyenda breve; los detalles técnicos y de variantes quedan en estos documentos y en los DTO.
 - Un reconocedor vacío, un símbolo desconocido o una referencia sin mapeo dejan la comparación no disponible. Se conserva la IPA nativa. La normalización `ipa-variants-v1` utiliza el inventario inglés v2 y expande africadas de forma simétrica; conserva contrastes, repeticiones y símbolos desconocidos.
 
 ## Límites y revisión
@@ -20,7 +20,13 @@ El texto del STT y sus tiempos pueden equivocarse; segmentar por ellos no demues
 
 La propuesta modifica voz/frontend de B y añade campos opcionales a `PhoneticWord` de A: `segments`, `reference_variants`, `reference_source`, `comparison_status` y `comparison_version`. Los mensajes anteriores siguen siendo aceptados por el consumidor nuevo; un consumidor antiguo que prohíba campos extra necesita actualizar su esquema antes de recibir los mensajes enriquecidos. Revisores: Nicolás (voz y presentación), Sebastián (DTO/esquema) e Ivan (referencias y comparación). La rama de Nicolás se conserva intacta y no se integra automáticamente. No se modifica la orquestación ni se introduce una llamada al LLM en la ruta fonética.
 
-## Evidencia ejecutada
+## Cierre voluntario con informe (ajuste de D-21)
+
+«Terminar práctica» reemplaza el botón visible de cancelación. Tras confirmarlo, `POST /practices/:id/finish` detiene captura y reproducción, pasa a `processing`, recupera la transcripción del turno recibido que estuviera pendiente y genera el informe con hasta tres temas. Reutiliza el análisis ya disponible durante el repaso y conserva los logros registrados; los temas activos o pendientes quedan para repasar. No exige seguir repitiendo para publicar. Sin intervenciones utilizables, publica las categorías como no evaluadas. Usa la misma barrera de citas, borrado de temporales y reintento de publicación que el recorrido normal. El cliente abre el informe al completar.
+
+`/cancel` conserva su semántica de aborto sin informe para errores de preparación y cancelación técnica. Desconectar el canal conserva también el comportamiento existente. No se reconstruyen informes de sesiones canceladas previamente cuyo audio ya se borró.
+
+## Evidencia ejecutada en la primera entrega
 
 - `uv run --locked pytest`: **51 aprobadas**. Advertencia existente de deprecación de Starlette/httpx.
 - `npm test`: **3 archivos de pruebas aprobados**, incluidos compatibilidad de DTO y sensibilidad.
@@ -33,6 +39,14 @@ La propuesta modifica voz/frontend de B y añade campos opcionales a `PhoneticWo
 - API y WebSocket con los servicios reales: turno con esa misma frase, recepción de `phonetics.turn` con las 11 palabras y sus segmentos, conservación de IPA y respuesta completa de Gemma/voz hasta `tutor.audio_ended`, sin `practice.error`. Se usó almacenamiento temporal y una introducción breve en el arnés de prueba, sin modificar los datos del usuario.
 
 Pendientes: prueba con el micrófono real del usuario, anotación humana independiente, calibración de incertidumbre, evaluación de falsos señalamientos/cobertura y revisión de A/B. No se repitieron los experimentos públicos ni la prueba final; no se reclama mejora medida de detección.
+
+## Evidencia del ajuste de producto y cierre voluntario
+
+- `uv run --locked pytest`: **59 aprobadas**, con la advertencia existente de Starlette/httpx. Los ocho escenarios nuevos cubren cierre sin intervención, grabación en curso, ASR pendiente, tutor hablando, repaso activo, reintento de análisis, reintento de commit y agotamiento del reintento. Verifican cita, estado final, disponibilidad en historial, operación persistida, liberación del cupo y limpieza de temporales; los tests de cancelación técnica siguen aprobados.
+- `npm test`: **3 archivos aprobados**; `npm run build`: aprobado, con las advertencias existentes de directivas `use client` en dependencias.
+- Chromium, API y frontend con simuladores y datos separados: frase e IPA sin selector ni detalles técnicos; «Seguir practicando» cierra el diálogo; «Terminar y ver informe» abre el informe con la cita y el tema para repasar. Sin errores JavaScript; informe sin desbordamiento horizontal a 390×844.
+- Modelos reales con almacenamiento temporal y audio sintético «Yesterday he go to the market and buy many apple.»: cierre antes del plazo, una sola intervención final conservada, informe con **tres temas** y citas verificadas contra esa transcripción, historial disponible y audio temporal eliminado. Se abrevia únicamente la presentación en el arnés. No es una medición de precisión ni una prueba humana con micrófono.
+- La API habitual se reinicia desde esta rama tras comprobar que no hay práctica activa. Los datos existentes y la rama de Nicolás se conservan.
 
 ## Reproducción
 

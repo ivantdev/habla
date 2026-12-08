@@ -134,6 +134,10 @@ def create_app(settings: Settings | None = None, clock: Clock | None = None) -> 
     async def cancel(request: Request, practice_id: str, command: StateCommand):
         return services(request).cancel(practice_id, command.state_version)
 
+    @app.post(f"{API}/practices/{{practice_id}}/finish", response_model=Operation, status_code=202)
+    async def finish(request: Request, practice_id: str, command: StateCommand):
+        return services(request).finish(practice_id, command.state_version)
+
     @app.post(f"{API}/practices/{{practice_id}}/retry", response_model=Operation, status_code=202)
     async def retry(request: Request, practice_id: str, command: RetryCommand):
         return services(request).retry(practice_id, command)

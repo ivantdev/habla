@@ -12,9 +12,9 @@ from .identity import ActorContext
 
 
 TRANSITIONS = {
-    Status.READY: {Status.CONVERSATION, Status.INCOMPLETE},
-    Status.CONVERSATION: {Status.CONVERSATION, Status.CORRECTION, Status.ANCHORS, Status.ERROR, Status.INCOMPLETE},
-    Status.CORRECTION: {Status.COMPLETED, Status.ERROR, Status.INCOMPLETE},
+    Status.READY: {Status.CONVERSATION, Status.PROCESSING, Status.INCOMPLETE},
+    Status.CONVERSATION: {Status.CONVERSATION, Status.CORRECTION, Status.ANCHORS, Status.PROCESSING, Status.ERROR, Status.INCOMPLETE},
+    Status.CORRECTION: {Status.PROCESSING, Status.COMPLETED, Status.ERROR, Status.INCOMPLETE},
     Status.ANCHORS: {Status.PROCESSING, Status.ERROR, Status.INCOMPLETE},
     Status.PROCESSING: {Status.COMPLETED, Status.ERROR, Status.INCOMPLETE},
     Status.ERROR: {Status.CONVERSATION, Status.CORRECTION, Status.ANCHORS, Status.PROCESSING, Status.INCOMPLETE},

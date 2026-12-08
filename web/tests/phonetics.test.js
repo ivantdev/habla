@@ -5,17 +5,16 @@ import { conforms } from "../src/contract.js";
 
 test("la tolerancia suaviza diferencias pequeñas sin declararlas correctas", () => {
   const word = { comparison_status: "difference", differences: 1 };
-  assert.equal(segmentTone(word, { differs: true }, 0), "difference");
-  assert.equal(segmentTone(word, { differs: true }, 1), "uncertain");
-  assert.equal(segmentTone(word, { differs: false }, 1), null);
-  assert.equal(segmentTone({ ...word, differences: 3 }, { differs: true }, 2), "difference");
+  assert.equal(segmentTone(word, { differs: true }), "uncertain");
+  assert.equal(segmentTone(word, { differs: false }), null);
+  assert.equal(segmentTone({ ...word, differences: 2 }, { differs: true }), "difference");
 });
 
 test("variantes y comparaciones no disponibles no generan marcas de error", () => {
   for (const status of ["variant", "match", "unavailable", undefined]) {
-    assert.equal(segmentTone({ comparison_status: status, differences: null }, { differs: true }, 0), null);
+    assert.equal(segmentTone({ comparison_status: status, differences: null }, { differs: true }), null);
   }
-  assert.match(segmentDescription({ missing_reference: "t" }), /No confirma una omisión/);
+  assert.equal(segmentDescription({ missing_reference: "t" }), "Segmento sin reconocer: /t/.");
 });
 
 test("el contrato acepta mensajes anteriores y mensajes con segmentos y variantes", () => {
