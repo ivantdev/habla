@@ -5,7 +5,7 @@ import json
 import sqlite3
 
 from .contracts import (
-    AnchorAttempt, Catalog, Operation, PhoneticResult, Practice, Report, Status, Turn,
+    AnchorAttempt, Catalog, Operation, PhoneticResult, PhoneticWord, Practice, Report, Status, Turn,
 )
 from .errors import PlatformError, not_found, state_conflict
 from .identity import ActorContext
@@ -245,6 +245,14 @@ class SimulationRecords:
             "SELECT data FROM simulated_turns WHERE practice_id = ? ORDER BY sequence", (practice_id,),
         )
         return [Turn.model_validate_json(row["data"]) for row in rows]
+
+    def write_phonetics(self, practice_id: str, turn_id: str, words: list[dict]) -> None:
+        row = self.db.execute(
+            "SELECT data FROM simulated_turns WHERE practice_id = ? AND id = ?", (practice_id, turn_id),
+        ).fetchone()
+        if row is not None:
+            turn = Turn.model_validate_json(row["data"])
+            self.write_turn(turn.model_copy(update={"phonetics": [PhoneticWord.model_validate(w) for w in words]}))
 
     def has_turn(self, practice_id: str, turn_id: str) -> bool:
         return self.db.execute(

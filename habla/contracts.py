@@ -172,6 +172,7 @@ class Turn(DTO):
     end_ms: Count
     word_confidence: list[float] | None = None
     heard_until_ms: Count | None = None
+    phonetics: list["PhoneticWord"] | None = None
 
 
 class AnchorAttempt(DTO):
@@ -207,7 +208,7 @@ class PhoneticWord(DTO):
     segments: list[PhoneticSegment] | None = None
     reference_variants: list[str] | None = None
     reference_source: str | None = None
-    comparison_status: Literal["match", "variant", "difference", "unavailable"] | None = None
+    comparison_status: Literal["match", "variant", "difference", "unavailable", "excluded"] | None = None
     comparison_version: str | None = None
 
 
@@ -231,6 +232,10 @@ class CorrectionState(DTO):
     ready: bool
     active: Annotated[int, Field(ge=0)] | None
     topics: Annotated[list[CorrectionTopic], Field(max_length=3)]
+
+
+class Conversation(DTO):
+    items: list[Turn]
 
 
 class StreamOpen(DTO):
@@ -380,5 +385,5 @@ class Comparison(DTO):
 CONTRACT_MODELS = [
     ErrorEnvelope, AccountView, ConsentPolicy, ConsentRecord, Catalog, CreatePractice, StateCommand,
     RetryCommand, Practice, Operation, AudioAsset, Turn, AnchorAttempt, AttemptList, Event, StreamOpen, StreamReady,
-    PhoneticResult, Report, HistoryPage, Comparison, PhoneticWord, CorrectionTopic, CorrectionState,
+    PhoneticResult, Report, HistoryPage, Comparison, PhoneticWord, CorrectionTopic, CorrectionState, Conversation,
 ]

@@ -49,7 +49,6 @@ class Capture:
     partial: asyncio.Task | None = None
     prefix: bytes = b""  # voz de un turno anterior sin transcribir al que este da continuación
     transcribed: bool = False
-    phonetics: asyncio.Task | None = None
 
 
 @dataclass
@@ -89,6 +88,7 @@ class Run:
     closing: bool = False  # el reloj venció: no se aceptan turnos y el tutor se despide
     analysis: asyncio.Task | None = None
     correction: CorrectionState | None = None
+    phonetics: set[asyncio.Task] = field(default_factory=set)
 
 
 class Orchestrator:
@@ -251,6 +251,7 @@ class Orchestrator:
                     self.audio.mark_available(capture.recording, capture.frames * 20)
                     self._turn(run, capture.turn_id, "student", result["text"], "final", capture.recording,
                                capture.start_ms, capture.start_ms + capture.frames * 20)
+                    self._queue_phonetics(run, capture, pcm, result["words"])
                 capture.transcribed = True
             if run.correction is None:
                 if not guide.student_texts(self.records.turns(practice_id)):
@@ -435,6 +436,12 @@ class Orchestrator:
 
     def _publish(self, run: Run) -> Work:
         async def publish(retry: bool, version: int) -> None:
+            # La IPA se calcula aparte de la respuesta del tutor. Antes de borrar
+            # el audio, deja terminar las tareas acotadas para guardar el historial.
+            if run.phonetics:
+                await asyncio.gather(*tuple(run.phonetics), return_exceptions=True)
+            if not self._is_current(run, version):
+                return
             practice = run.view
             draft = self.store.draft(practice.id)
             if draft is None:
@@ -609,8 +616,6 @@ class Orchestrator:
             previous = run.reply
             self._cancel_job(run)
             run.reply = None
-            if previous.phonetics:
-                previous.phonetics.cancel()
             if not previous.transcribed and previous.recording:
                 capture.prefix = previous.prefix + previous.recording.path.read_bytes()
                 capture.start_ms = previous.start_ms
@@ -655,13 +660,23 @@ class Orchestrator:
 
     async def _turn_phonetics(self, run: Run, turn_id: str, pcm: bytes, words: list[dict]) -> None:
         try:
-            rows = [PhoneticWord.model_validate(row).model_dump(mode="json")
-                    for row in await self.adapters.phonetics_words(pcm, words)]
+            async with asyncio.timeout(5):
+                rows = [PhoneticWord.model_validate(row).model_dump(mode="json")
+                        for row in await self.adapters.phonetics_words(pcm, words)]
         except Exception as error:
             logger.info("phonetics_unavailable stage=turn cause=%s", type(error).__name__)
             return
         if self.live is run:
-            self._notify(run, "phonetics.turn", {"turn_id": turn_id, "words": rows})
+            self.records.write_phonetics(run.view.id, turn_id, rows)
+            # Un resultado de un turno anterior se conserva en el historial,
+            # pero no reemplaza la pronunciación del último turno en pantalla.
+            if run.reply is None or run.reply.turn_id == turn_id:
+                self._notify(run, "phonetics.turn", {"turn_id": turn_id, "words": rows})
+
+    def _queue_phonetics(self, run: Run, capture: Capture, pcm: bytes, words: list[dict]) -> None:
+        task = self._background(self._turn_phonetics(run, capture.turn_id, pcm, words))
+        run.phonetics.add(task)
+        task.add_done_callback(run.phonetics.discard)
 
     def speech_end(self, channel: Channel, command: SpeechEnd) -> None:
         run = self._listening(channel)
@@ -693,8 +708,7 @@ class Orchestrator:
                 if result["text"]:
                     self._turn(run, capture.turn_id, "student", result["text"], "final", capture.recording,
                                capture.start_ms, end_ms)
-                    capture.phonetics = self._background(
-                        self._turn_phonetics(run, capture.turn_id, pcm, result["words"]))
+                    self._queue_phonetics(run, capture, pcm, result["words"])
                 capture.transcribed = True
                 transcript = result
             if not transcript["text"]:

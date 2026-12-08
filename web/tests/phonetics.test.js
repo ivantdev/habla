@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { segmentDescription, segmentTone } from "../src/phonetics.js";
+import { displayIPA, isFiller, segmentDescription, segmentTone } from "../src/phonetics.js";
 import { conforms } from "../src/contract.js";
 
 test("la tolerancia suaviza diferencias pequeñas sin declararlas correctas", () => {
@@ -11,10 +11,24 @@ test("la tolerancia suaviza diferencias pequeñas sin declararlas correctas", ()
 });
 
 test("variantes y comparaciones no disponibles no generan marcas de error", () => {
-  for (const status of ["variant", "match", "unavailable", undefined]) {
+  for (const status of ["variant", "match", "unavailable", "excluded", undefined]) {
     assert.equal(segmentTone({ comparison_status: status, differences: null }, { differs: true }), null);
   }
-  assert.equal(segmentDescription({ missing_reference: "t" }), "Segmento sin reconocer: /t/.");
+  assert.equal(segmentDescription({ missing_reference: "t" }), "Sonido sin reconocer: t.");
+});
+
+test("la presentación simplifica duración y r sin fusionar vocales inglesas", () => {
+  assert.equal(displayIPA("hɑːɹd tʃuːz wɑːnt"), "hɑrd tʃuz wɑnt");
+  assert.equal(displayIPA("iː ɪ uː ʊ æ ɑː ʌ ə θ ð"), "i ɪ u ʊ æ ɑ ʌ ə θ ð");
+  assert.equal(displayIPA("pʰ t͡ʃ ɡ"), "p tʃ g");
+});
+
+test("las muletillas tampoco se resaltan en registros anteriores", () => {
+  for (const word of ["Hmm,", "mmm", "MM…", "ah!", "uh,", "umm", "erm"]) {
+    assert.ok(isFiller(word), word);
+    assert.equal(segmentTone({ word, comparison_status: "difference", differences: 5 }, { differs: true }), null);
+  }
+  for (const word of ["a", "am", "arm", "humming", "human", "hum", "hard"]) assert.equal(isFiller(word), false, word);
 });
 
 test("el contrato acepta mensajes anteriores y mensajes con segmentos y variantes", () => {

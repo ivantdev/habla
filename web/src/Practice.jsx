@@ -7,6 +7,7 @@ import { FixtureStream } from "./fixture-stream.js";
 import { Microphone, THINK_OPTIONS } from "./microphone.js";
 import { AppLayout, TopicIcon, topicDetails } from "./ui.jsx";
 import PhoneticsPanel from "./PhoneticsPanel.jsx";
+import { displayIPA } from "./phonetics.js";
 
 const micLabels = {
   off: "Un momento…",
@@ -42,7 +43,7 @@ function RemainingTime({ endsAt, total, onEnd }) {
 }
 
 function Ipa({ value }) {
-  return value ? <span className="ipa" lang="und">/{value}/</span> : <span className="muted">—</span>;
+  return value ? <span className="ipa" lang="und">{displayIPA(value)}</span> : <span className="muted">—</span>;
 }
 
 function TopicCard({ topic, index }) {

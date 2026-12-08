@@ -50,6 +50,7 @@ No se retorna `owner_id` en vistas públicas que no lo necesiten. El registro in
 | `POST /practices/:id/start` | `{state_version}` → `200 Practice(conversation)` | Orquestación; requiere canal/preflight y lease vigentes |
 | `POST /practices/:id/cancel` | `{state_version}` → `202 Operation` | Orquestación; bloquea captura y publicación antes de responder |
 | `POST /practices/:id/finish` | `{state_version}` → `202 Operation` | D-21: cierre voluntario con informe; pasa a `processing`, conserva el último turno recibido y los temas trabajados, limpia temporales y publica mediante la barrera habitual. Reintento por `/retry`; cancelar sigue impidiendo publicación. |
+| `GET /practices/:id/conversation` | → `Conversation {items: Turn[]}` | D-21: valida propietario antes de leer; turnos ordenados con `phonetics` opcional. Sin bytes de audio ni reconstrucción de IPA ausente en sesiones anteriores. |
 | `POST /practices/:id/retry` | `{operation_id,state_version}` → `202 Operation` | Orquestación; una recuperación manual por incidente, `409 RETRY_EXHAUSTED/STATE_CONFLICT` |
 | `POST /practices/:id/anchor-attempts` | metadatos `phrase_id,state_version` y bytes, multipart → `202 AnchorAttempt(pending)` | Frases + Audio; autenticar/autorización antes de persistir bytes; `409 ATTEMPT_PENDING/ATTEMPTS_EXHAUSTED/PHRASE_CLOSED`, `413/415` |
 | `GET /practices/:id/anchor-attempts` | → `200 {items:AnchorAttempt[]}` (máximo 15) | Frases; resultado durable frente a eventos perdidos |

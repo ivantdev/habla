@@ -14,10 +14,22 @@ from phonetics import PHONE_IPA, edit_alignment
 from recognition import normalized_atoms
 
 
-VERSION = "ipa-variants-v1"
+VERSION = "ipa-variants-v2"
 LEXICON = json.loads(Path(__file__).with_name("reference-variants.json").read_text())["entries"]
 SYMBOLS = sorted({s for variants in PHONE_IPA.values() for s in variants} | {"ɝ"}, key=len, reverse=True)
 AFFRICATES = {"CH": ["T", "SH"], "JH": ["D", "ZH"]}
+FILLER = re.compile(r"(?:h?m{2,}|h+m+|u+h+|u+m+|a+h+|e+r+m*|e+h+)", re.IGNORECASE)
+
+
+def is_filler(word):
+    return FILLER.fullmatch(word.strip(" .,!?;:\"'…—–()[]")) is not None
+
+
+def excluded(observed):
+    """Conserva la señal de una muletilla sin compararla con una palabra inglesa."""
+    return {"heard": "".join(observed), "expected": None, "differences": None, "segments": None,
+            "reference_variants": [], "reference_source": None, "comparison_status": "excluded",
+            "comparison_version": VERSION}
 
 
 def symbols(ipa):

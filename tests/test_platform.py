@@ -335,6 +335,91 @@ def test_slow_phonetics_never_delays_the_tutor(tmp_path, monkeypatch):
         assert [row["word"] for row in words] == ["I", "like", "this", "place."]
 
 
+def test_conversation_and_native_ipa_survive_publication_and_restart(tmp_path, monkeypatch):
+    original = Simulators.phonetics_words
+
+    async def delayed(self, pcm, words):
+        await asyncio.sleep(.5)
+        return [{**row, "heard": "hɑːɹd", "comparison_status": "difference"}
+                for row in await original(self, pcm, words)]
+
+    monkeypatch.setattr(Simulators, "phonetics_words", delayed)
+    settings = Settings(tmp_path)
+    with client(settings, TestClock()) as session, started(session) as (view, stream):
+        path = f"practices/{view['id']}"
+        stream.turn()
+        student = stream.get("transcript.updated")["payload"]
+        assert student["speaker"] == "student"
+        assert session.post(f"{path}/finish", json={"state_version": view["state_version"]}).status_code == 202
+        wait_for(session, view["id"], "completed")
+        saved = session.get(f"{path}/conversation").json()
+        turns = saved["items"]
+        assert [t["sequence"] for t in turns] == sorted(t["sequence"] for t in turns)
+        spoken = [t for t in turns if t["speaker"] == "student"]
+        assert len(spoken) == 1 and spoken[0]["text"] == student["text"]
+        assert spoken[0]["phonetics"][0]["heard"] == "hɑːɹd"  # el historial conserva la IPA nativa
+        assert not list((tmp_path / "audio").iterdir())
+        assert session.get("practices/missing/conversation").status_code == 404
+    with client(settings) as session:
+        assert session.get(f"{path}/conversation").json() == saved
+
+
+def test_older_conversations_without_stored_ipa_still_open(tmp_path):
+    with client(Settings(tmp_path), TestClock()) as session, started(session) as (view, stream):
+        stream.turn()
+        stream.get("tutor.audio_ended")
+        path = f"practices/{view['id']}"
+        session.post(f"{path}/cancel", json={"state_version": view["state_version"]})
+        with connect(tmp_path) as db, db:
+            for row in db.execute("SELECT id, data FROM simulated_turns WHERE practice_id = ?", (view["id"],)).fetchall():
+                payload = json.loads(row["data"])
+                payload.pop("phonetics", None)
+                db.execute("UPDATE simulated_turns SET data = ? WHERE practice_id = ? AND id = ?",
+                           (json.dumps(payload), view["id"], row["id"]))
+        response = session.get(f"{path}/conversation")
+        assert response.status_code == 200
+        assert any(t["speaker"] == "student" for t in response.json()["items"])
+        assert all(t["phonetics"] is None for t in response.json()["items"])
+
+
+def test_resuming_keeps_both_ipa_results_without_replacing_the_latest(tmp_path, monkeypatch):
+    original_words, original_tutor = Simulators.phonetics_words, Simulators.tutor
+    calls = 0
+
+    async def phonetics(self, pcm, words):
+        nonlocal calls
+        calls += 1
+        first = calls == 1
+        if first:
+            await asyncio.sleep(.5)
+        return [{**row, "heard": "hɑːɹd" if first else "tʃuːz"} for row in await original_words(self, pcm, words)]
+
+    async def tutor(self, practice, catalog, turns, phase, retry):
+        await asyncio.sleep(1)
+        async for sentence in original_tutor(self, practice, catalog, turns, phase, retry):
+            yield sentence
+
+    monkeypatch.setattr(Simulators, "phonetics_words", phonetics)
+    monkeypatch.setattr(Simulators, "tutor", tutor)
+    with client(Settings(tmp_path), TestClock()) as session, started(session) as (view, stream):
+        first = stream.turn()
+        stream.get("transcript.updated")
+        second = stream.turn()
+        assert stream.get("phonetics.turn")["payload"]["turn_id"] == second
+        while True:
+            received = stream.socket.receive()
+            if "text" not in received:
+                continue
+            event = json.loads(received["text"])
+            assert event["type"] != "phonetics.turn"  # el primer turno termina tarde y solo se guarda
+            if event["type"] == "tutor.audio_ended":
+                break
+        turns = session.get(f"practices/{view['id']}/conversation").json()["items"]
+        stored = {t["id"]: t["phonetics"] for t in turns if t["speaker"] == "student"}
+        assert stored[first][0]["heard"] == "hɑːɹd"
+        assert stored[second][0]["heard"] == "tʃuːz"
+
+
 def spoken_until_silence(stream):
     """Textos del tutor hasta que termina su audio."""
     texts = []

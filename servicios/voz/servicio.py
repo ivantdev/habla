@@ -35,7 +35,7 @@ RAIZ = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(RAIZ / "spikes/phonetic-evaluation"))
 from phonetics import PHONE_IPA, edit_alignment  # noqa: E402
 from recognition import ctc_symbols  # noqa: E402
-from pronunciation import atoms, compare, lexical_variants, symbols  # noqa: E402
+from pronunciation import atoms, compare, excluded, is_filler, lexical_variants, symbols  # noqa: E402
 
 MODELOS = Path(os.getenv("VOZ_MODELOS", Path.home() / "modelos-habla/modelos"))
 ASR = {"nano": "cohere-transcribe-2.0-nano", "2b": "cohere-transcribe-2.0"}[os.getenv("VOZ_ASR", "nano")]
@@ -179,6 +179,8 @@ def referencias_contextuales(palabras: list[str], aisladas: list[str]) -> list[s
     if len(grupos) != len(palabras):
         return None
     for palabra, grupo, aislada in zip(palabras, grupos, aisladas):
+        if is_filler(palabra):
+            continue
         referencias = [aislada, *lexical_variants(palabra)]
         if min(edit_alignment(atoms(symbols(r))[0], atoms(symbols(grupo))[0])[2] for r in referencias) > 1:
             return None
@@ -195,12 +197,15 @@ def comparar_palabras(m: Modelos, audio: np.ndarray, palabras: list[dict]) -> li
     filas = []
     palabras = [w for w in palabras if re.search(r"[A-Za-z0-9]", w["text"])]
     textos = [re.sub(r"[^A-Za-z0-9']", "", w["text"]).lower() for w in palabras]
-    aisladas = [ipa_esperada(t)[0] for t in textos] if ESPEAK or ESPEAK_PIPER else []
+    aisladas = ["" if is_filler(t) else ipa_esperada(t)[0] for t in textos] if ESPEAK or ESPEAK_PIPER else []
     contexto = referencias_contextuales(textos, aisladas) if aisladas else None
     for i, w in enumerate(palabras):
         ini = max(0, int(w["start"] / MARCO_S))
         fin = min(len(logits), int(np.ceil(w["end"] / MARCO_S)))
         simbolos = ctc_symbols(logits[ini:fin], m.fon_vocab, m.fon_blank) if fin > ini else []
+        if is_filler(textos[i]):
+            filas.append({"word": w["text"], "start": w["start"], "end": w["end"], **excluded(simbolos)})
+            continue
         referencias = ([{"ipa": contexto[i], "source": "espeak-context"}] if contexto else [])
         if aisladas:
             referencias.append({"ipa": aisladas[i], "source": "espeak-word"})
@@ -213,6 +218,8 @@ def comparar_palabras(m: Modelos, audio: np.ndarray, palabras: list[dict]) -> li
 def comparar(simbolos: list[str], texto: str) -> dict:
     """IPA oída frente a la esperada para `texto`. `differences` es la distancia de edición entre átomos ingleses
     normalizados (como `recognition.compare_reference`); no es confianza ni nota."""
+    if is_filler(texto):
+        return excluded(simbolos)
     referencias = []
     if ESPEAK or ESPEAK_PIPER:
         referencias.append({"ipa": ipa_esperada(texto)[0], "source": "espeak-context"})

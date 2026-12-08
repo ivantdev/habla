@@ -5,10 +5,38 @@ from unittest.mock import Mock, patch
 
 import numpy as np
 
-from servicio import comparar_palabras, referencias_contextuales
+from servicio import comparar, comparar_palabras, referencias_contextuales
+from pronunciation import is_filler
 
 
 class ContextTest(unittest.TestCase):
+    def test_fillers_are_excluded_without_hiding_words(self):
+        for word in ["Hmm,", "mmm", "MM…", "ah!", "uh,", "umm", "erm"]:
+            self.assertTrue(is_filler(word), word)
+            row = comparar(["☃"], word)
+            self.assertEqual(row["comparison_status"], "excluded")
+            self.assertEqual(row["heard"], "☃")
+            self.assertIsNone(row["differences"])
+            self.assertIsNone(row["expected"])
+        for word in ["a", "am", "arm", "humming", "human", "hum", "hard"]:
+            self.assertFalse(is_filler(word), word)
+
+    def test_filler_keeps_its_position_without_comparison(self):
+        model = Mock()
+        model.fon_vocab = {"<pad>": 0, "m": 1, "ɑː": 2}
+        model.fon_blank = 0
+        model.logits.return_value = np.eye(3)[[1, 2]]
+        with patch("servicio.ipa_esperada", return_value=("ɑː", ["AA"])) as reference, \
+                patch("servicio.referencias_contextuales", return_value=None):
+            rows = comparar_palabras(model, np.zeros(1600), [
+                {"text": "Hmm,", "start": 0, "end": .02}, {"text": "hard", "start": .02, "end": .04},
+            ])
+        reference.assert_called_once_with("hard")
+        self.assertEqual([r["word"] for r in rows], ["Hmm,", "hard"])
+        self.assertEqual(rows[0]["comparison_status"], "excluded")
+        self.assertIsNone(rows[0]["differences"])
+        self.assertEqual(rows[1]["comparison_status"], "match")
+
     def test_context_preserves_word_ownership(self):
         with patch("servicio.referencia_espeak", return_value="aɪ h|æ|v ə ɹ|ɛ|d æ|p|əl\n"):
             result = referencias_contextuales(["i", "have", "a", "red", "apple"],
