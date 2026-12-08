@@ -206,7 +206,7 @@ Por eso **las cifras obtenidas con S&I no van en este repositorio**. Están en u
 5. Prompt v2: citas más cortas y criterio de RNF-06 ya acordado.
 6. **Pendiente (2026-12-07): los LLM son poco estrictos frente a Cambridge.** Gemma deja sin señalar buena parte de las correcciones de S&I, incluso las que Qwen etiquetó como errores claros (`e`). Se probó un prompt exigente ([`llm-v2-estricto`](../../spikes/gramatica/prompts/llm-v2-estricto.txt)), que solo cambia el párrafo de criterio para pedir todos los errores, también los pequeños:
    - **Corpus sintético** (3 repeticiones): precisión 0,906–0,935 (antes 0,966), recall 0,983 (antes 0,949–0,966), recall de comprensión igual (0,923) y aceptables señaladas 4/18 (antes 2/18; las nuevas son *Me and my wife* y *different than*).
-   - **Speak & Improve:** el recall con el criterio amplio de la hoja sube a más del doble con una pérdida pequeña de precisión, pero señala bastantes más variaciones aceptables y emite unas 2,5 veces más observaciones por sesión (unos 19 por sesión). Las cifras están en el informe local.
+   - **Speak & Improve:** el recall con el criterio amplio de la hoja sube a más del doble con una pérdida pequeña de precisión, pero señala bastantes más variaciones aceptables y emite muchas más observaciones por sesión. Las cifras están en el informe local.
    - **Conclusión:** v2 es el prompt si se elige el criterio amplio de RNF-06, pero el informe tendría demasiadas observaciones para un estudiante. Habría que limitar o priorizar lo que se muestra (por ejemplo, por `severity` o un tope por categoría). Con el criterio estricto, v1 basta. La decisión depende de RNF-06.
 
 ## 7. Replicación
