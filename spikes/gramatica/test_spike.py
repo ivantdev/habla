@@ -89,3 +89,26 @@ def test_cita_que_cubre_error_y_trampa_cuenta_como_acierto():
     s = {"id": "s", "gold": gold, "turns": [{"id": "s-t1", "speaker": "student", "status": "final", "text": texto}]}
     validas, _ = filtrar([obs("s-t1", "She cook arepas")], s["turns"])
     assert [o["resultado"] for o in emparejar(s, validas)] == ["tp"]
+
+
+def test_etiquetar_hoja_conserva_niveles_y_reanuda(tmp_path):
+    import csv
+    from etiquetar_hoja import etiquetar
+    hoja = tmp_path / "x.hoja.tsv"
+    hoja.write_text("id\tcefr\tpregunta\tfragmento\ttipo_errant\tnivel\tnota\n"
+                    "t1:0\tB1\tQ?\ta [go → went] b\tR:VERB:TENSE\t\t\n"
+                    "t1:9\tB1\tQ?\ta [that → which] b\tR:DET\ta\tya revisada\n", encoding="utf-8")
+    llamadas = []
+
+    def falso(fila, cfg):
+        llamadas.append(fila["id"])
+        return {"nivel": "e", "explicacion_es": "Usa\n el pasado."}
+
+    etiquetar(hoja, {}, falso)
+    filas = list(csv.DictReader(hoja.open(encoding="utf-8"), delimiter="\t"))
+    assert [f["nivel"] for f in filas] == ["e", "a"]  # no pisa lo que ya puso una persona
+    assert [f["nivel_qwen"] for f in filas] == ["e", "e"]
+    assert filas[0]["explicacion_es"] == "Usa el pasado."
+    assert hoja.with_suffix(".vacia.tsv").exists()
+    etiquetar(hoja, {}, falso)  # segunda corrida: no repite filas ya propuestas
+    assert len(llamadas) == 2

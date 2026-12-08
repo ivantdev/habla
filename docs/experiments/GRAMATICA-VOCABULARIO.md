@@ -172,11 +172,13 @@ Por eso **las cifras obtenidas con S&I no van en este repositorio**. Están en u
   - La precisión se comparó con una línea base de citas aleatorias de la misma longitud, porque con un gold tan denso el criterio de solapamiento es generoso.
   - También se revisaron a mano los falsos positivos y los aciertos con una corrección distinta.
 - [`hoja_anotacion.py`](../../spikes/gramatica/hoja_anotacion.py) saca 150 correcciones para reetiquetarlas con los niveles de la guía (c/e/a), sin mostrar qué señaló el modelo, y calcula el recall con el criterio amplio y el estricto.
+- La hoja la etiquetó **Qwen3.8 27B en local** ([`etiquetar_hoja.py`](../../spikes/gramatica/etiquetar_hoja.py)), con la definición de los niveles de la guía y una explicación en español por fila. La licencia pide usar LLM solo en local y Nicolás no tiene el nivel de inglés para juzgar los matices. No se usó Gemma porque es el analizador que se mide. La propuesta queda en `nivel_qwen`; la columna `nivel` es la que se revisa. **Sesgo:** el gold de niveles lo puso un LLM, y en el corpus sintético Qwen pierde falsos amigos, así que puede quedarse corto en `c`.
 - [`asr_sandi.py`](../../spikes/gramatica/asr_sandi.py) transcribe el audio real con Whisper `large-v3-turbo` y busca cada error con su palabra vecina a cada lado. Como control usa ventanas sin errores.
 
 **Conclusiones:**
 - **La solución A mantiene la precisión con habla L2 real**, muy por encima de la línea base aleatoria. Casi todo lo que señala también lo corrigió un anotador de Cambridge. La mayoría de sus «falsos positivos» son errores reales que S&I no corrigió, y unos pocos son sobrecorrecciones de estilo que dependen del criterio de RNF-06.
-- **El recall frente a S&I es bajo a propósito**: el prompt aplica RNF-06 y S&I corrige todo. Para saber el recall con nuestro criterio hace falta que Nicolás reetiquete la hoja.
+- **El recall frente a S&I es bajo a propósito**: el prompt aplica RNF-06 y S&I corrige todo. Para medirlo con nuestro criterio, la hoja se etiquetó el 2026-12-07 con [`etiquetar_hoja.py`](../../spikes/gramatica/etiquetar_hoja.py) (ver método).
+- **Con la hoja etiquetada por Qwen, el recall de A sigue siendo bajo también con el criterio amplio.** Casi todas las correcciones quedaron como `e` y muy pocas como `c`, así que el criterio estricto no se puede medir con esta muestra. Es un resultado provisional: falta la revisión humana.
 - **El ASR es el cuello de botella con acento real.** Whisper normaliza bastantes más errores que con voz sintética, sobre todo plurales, concordancia sujeto-verbo, forma verbal y artículos. El prompt de aprendiz no lo corrige. Esos errores no pueden llegar al informe con ninguna solución de análisis.
 
 ## 6. Propuesta para S09-P-01 y siguientes pasos
@@ -198,7 +200,7 @@ Por eso **las cifras obtenidas con S&I no van en este repositorio**. Están en u
 
 **Siguientes pasos:**
 1. Nicolás revisa el gold sintético y la guía de anotación, y la acuerda con Ivan.
-2. Nicolás reetiqueta la hoja de Speak & Improve (150 correcciones) para medir el recall con RNF-06.
+2. Revisar la hoja de Speak & Improve etiquetada por Qwen (columna `nivel`, con `explicacion_es`), sobre todo las `e` que podrían ser `c`, y volver a calcular el recall. Ivan puede revisarla con su nivel de inglés.
 3. Medir A con sesiones reales del corpus del equipo (D-16) y de extremo a extremo (analizador sobre la transcripción de Whisper).
 4. Ivan prueba si se puede cambiar el ASR por uno más literal (por ejemplo CTC). Si no se puede, se declara en el informe que los errores morfológicos pequeños pueden no detectarse. El problema está en el ASR, no en el analizador.
 5. Prompt v2: citas más cortas y criterio de RNF-06 ya acordado.
@@ -236,6 +238,9 @@ $P sandi.py --raiz $S                         # muestra, gold ERRANT y mapa turn
 ./servidores.sh gemma31
 $P correr.py --sol llm --contexto --corpus $F --max-tokens 4096 --label sandi-gemma31-llm-v1-contexto
 $P hoja_anotacion.py $F                       # hoja de 150 correcciones para reetiquetar
+QWEN27=<ruta del GGUF> ./servidores.sh qwen27
+$P etiquetar_hoja.py ${F%.txt}.hoja.tsv       # propone c/e/a con explicación; luego se revisa «nivel»
+$P hoja_anotacion.py $F --recall out/sandi-gemma31-llm-v1-contexto-<fecha>.json [--columna nivel_qwen]
 ./servidores.sh stop                          # whisper-server suelto en :8082 (GPU 1) para la pista ASR
 $P asr_sandi.py --corpus $F --audio $S/data/flac/dev/01 --label turbo
 ```

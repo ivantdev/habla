@@ -17,6 +17,7 @@ Compara soluciones para las observaciones de gramática y vocabulario del inform
 | `asr_fidelidad.py` | Pista ASR: Piper → whisper-server; ¿sobreviven los errores? |
 | `sandi.py` | Convierte una muestra de Speak & Improve 2025 al formato del corpus (gold con ERRANT); la salida va fuera del repo |
 | `hoja_anotacion.py` | Hoja de correcciones de S&I para reetiquetar con c/e/a y recall con la hoja rellena |
+| `etiquetar_hoja.py` | Propone con Qwen3.8 27B local el nivel c/e/a de cada fila de la hoja, con explicación en español |
 | `asr_sandi.py` | Pista ASR con el audio real de S&I |
 | `servidores.sh` | Arranca llama-server (Gemma 4 31B o 12B, Qwen3.8 27B o Qwen3-8B) y opcionalmente whisper-server |
 | `test_spike.py` | Pruebas del parser, la barrera y el evaluador |

@@ -44,9 +44,9 @@ def hoja(ruta: Path, n: int, semilla: int):
     print(f"{len(muestra)} correcciones -> {salida}\nRellena «nivel» con c, e o a (ver GUIA-ANOTACION.md).")
 
 
-def recall(ruta: Path, corrida: Path):
+def recall(ruta: Path, corrida: Path, columna: str = "nivel"):
     with ruta.with_suffix(".hoja.tsv").open(encoding="utf-8") as f:
-        niveles = {r["id"]: r["nivel"].strip() for r in csv.DictReader(f, delimiter="\t") if r["nivel"].strip()}
+        niveles = {r["id"]: r[columna].strip() for r in csv.DictReader(f, delimiter="\t") if r[columna].strip()}
     d = json.loads(corrida.read_text())
     for i, rep in enumerate(d["reps"], 1):
         hallados = {f"{o['gold']['turn_id']}:{o['gold']['start']}" for o in rep["emparejadas"] if o["resultado"] == "tp"}
@@ -63,9 +63,10 @@ def main():
     p.add_argument("--n", type=int, default=150)
     p.add_argument("--semilla", type=int, default=7)
     p.add_argument("--recall", type=Path, help="JSON de una corrida de correr.py sobre el mismo corpus")
+    p.add_argument("--columna", default="nivel", help="nivel (revisado) o nivel_qwen (propuesta de etiquetar_hoja.py)")
     args = p.parse_args()
     if args.recall:
-        recall(args.corpus, args.recall)
+        recall(args.corpus, args.recall, args.columna)
     else:
         hoja(args.corpus, args.n, args.semilla)
 
