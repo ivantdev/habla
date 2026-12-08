@@ -14,12 +14,11 @@ from .audio import AudioStore
 from .config import LOCAL_ORIGINS, Settings
 from .contracts import (
     AttemptList, Catalog, Comparison, CreatePractice, ErrorEnvelope, HistoryPage, Operation,
-    Practice, Report, RetryCommand, StateCommand, Status, AnchorAttempt,
+    Practice, Report, RetryCommand, StateCommand, Status,
 )
 from .errors import PlatformError, not_found
 from .fixtures import CATALOG, REFERENCES, platform_examples
 from .history import History
-from .http_uploads import read_anchor
 from .identity import seed_base_user
 from .orchestration import Clock, Orchestrator
 from .storage import PracticeStore, SimulationRecords, connect
@@ -109,7 +108,7 @@ def create_app(settings: Settings | None = None, clock: Clock | None = None) -> 
     async def health(request: Request):
         config = services(request).settings
         return {"status": "ok", "contract_version": "1", "mode": config.mode,
-                "simulation": True, "scenario": config.scenario}
+                "simulation": config.mode != "real", "scenario": config.scenario}
 
     @app.get(f"{API}/dev/fixtures")
     async def fixtures():
@@ -144,13 +143,6 @@ def create_app(settings: Settings | None = None, clock: Clock | None = None) -> 
         orchestrator = services(request)
         orchestrator.store.get(practice_id)
         return AttemptList(items=orchestrator.records.attempts(practice_id))
-
-    @app.post(f"{API}/practices/{{practice_id}}/anchor-attempts", response_model=AnchorAttempt, status_code=202)
-    async def attempt(request: Request, practice_id: str):
-        orchestrator = services(request)
-        orchestrator.check_anchor_phase(practice_id)
-        upload = await read_anchor(request, orchestrator.settings)
-        return orchestrator.submit_anchor(practice_id, *upload)
 
     @app.get(f"{API}/practices/{{practice_id}}/report", response_model=Report)
     async def report(request: Request, practice_id: str):

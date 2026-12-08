@@ -7,7 +7,7 @@ import json
 from pydantic import ValidationError
 
 from .contracts import (
-    AnchorAttempt, AnchorSummary, Categories, Category, Catalog, PhoneticResult, Practice, Report, Turn,
+    AnchorAttempt, AnchorSummary, Categories, Category, Catalog, Observation, PhoneticResult, Practice, Report, Turn,
 )
 from .errors import PlatformError
 from .storage import Draft
@@ -42,6 +42,47 @@ def summarize(results: list[PhoneticResult]) -> list[AnchorSummary]:
                 detected_errors=errors[sound], not_evaluated_opportunities=excluded[sound],
             ))
     return rows
+
+
+def quote_supported(item: Observation, final_student: dict[str, str]) -> bool:
+    """Una observación de texto se publica solo si cita literalmente un turno final del estudiante."""
+    return bool(
+        item.student_quote and item.student_quote.strip()
+        and item.student_quote in final_student.get(item.turn_id, "")
+        and item.turn_id in item.evidence_refs
+        and all(ref == item.turn_id for ref in item.evidence_refs)
+        and item.audio_id is None and item.reference_audio_id is None and item.reference_scope is None
+    )
+
+
+def validate_conversation_report(payload: dict, practice: Practice, turns: list[Turn]) -> Draft:
+    """Barrera del informe del MVP (D-21): sin frases ancla ni pronunciación evaluada; gramática y vocabulario
+    pasan la misma barrera de citas que `validate_draft`."""
+    try:
+        report = Report.model_validate_json(json.dumps(payload))
+    except ValidationError as error:
+        raise invalid_report() from error
+    if (
+        report.practice_id != practice.id or report.anchor_summary
+        or report.categories.pronunciation.status != "not_evaluated" or report.categories.pronunciation.observations
+    ):
+        raise invalid_report()
+    final_student = {
+        turn.id: turn.text for turn in turns
+        if turn.speaker == "student" and turn.status == "final" and turn.practice_id == practice.id
+    }
+    categories = {"pronunciation": report.categories.pronunciation}
+    for name in ("grammar", "vocabulary"):
+        category = getattr(report.categories, name)
+        supported = [
+            item for item in category.observations
+            if item.category == name and category.status == "observations" and quote_supported(item, final_student)
+        ]
+        if rejected := len(category.observations) - len(supported):
+            logger.info("report_observations_filtered category=%s count=%d", name, rejected)
+        status = "no_supported_observations" if not supported and category.status == "observations" else category.status
+        categories[name] = Category(status=status, observations=supported)
+    return Draft(report.model_copy(update={"categories": Categories(**categories)}), [])
 
 
 def validate_draft(
@@ -115,13 +156,7 @@ def validate_draft(
                     )
                 )
             else:
-                valid = bool(
-                    item.student_quote and item.student_quote.strip()
-                    and item.student_quote in final_student.get(item.turn_id, "")
-                    and item.turn_id in item.evidence_refs
-                    and all(ref == item.turn_id for ref in item.evidence_refs)
-                    and item.audio_id is None and item.reference_audio_id is None and item.reference_scope is None
-                )
+                valid = quote_supported(item, final_student)
             if valid:
                 supported.append(item)
         if rejected := len(category.observations) - len(supported):

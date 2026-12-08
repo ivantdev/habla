@@ -24,6 +24,7 @@ class Status(StrEnum):
     READY = "ready"
     CONVERSATION = "conversation"
     ANCHORS = "anchors"
+    CORRECTION = "correction"
     PROCESSING = "processing"
     ERROR = "recoverable_error"
     COMPLETED = "completed"
@@ -188,6 +189,39 @@ class AttemptList(DTO):
     items: Annotated[list[AnchorAttempt], Field(max_length=15)]
 
 
+class PhoneticWord(DTO):
+    """Lo que oye el reconocedor fonético en una palabra o frase (D-21). No es nota ni diagnóstico."""
+
+    word: str
+    start: Annotated[float, Field(ge=0)] | None = None
+    end: Annotated[float, Field(ge=0)] | None = None
+    heard: str
+    expected: str | None = None
+    differences: Count | None = None
+
+
+class CorrectionTopic(DTO):
+    """Tema de la corrección guiada por repetición (D-21)."""
+
+    id: Identifier
+    category: Literal["grammar", "vocabulary"]
+    turn_id: Identifier
+    student_quote: str
+    correction_en: str
+    explanation_es: str
+    status: Literal["pending", "active", "achieved", "review"]
+    attempts: Annotated[int, Field(ge=0, le=2)]
+    last_attempt: str | None = None
+    hint_en: str | None = None
+    phonetics: PhoneticWord | None = None
+
+
+class CorrectionState(DTO):
+    ready: bool
+    active: Annotated[int, Field(ge=0)] | None
+    topics: Annotated[list[CorrectionTopic], Field(max_length=3)]
+
+
 class StreamOpen(DTO):
     audio_profile_id: Identifier
     client_instance_id: Identifier
@@ -260,6 +294,8 @@ class Observation(DTO):
     reference_scope: Literal["catalog", "practice"] | None = None
     playback_start_ms: Count | None = None
     playback_end_ms: Count | None = None
+    correction_en: str | None = None
+    repetition: Literal["achieved", "review"] | None = None
 
 
 class Category(DTO):
@@ -333,5 +369,5 @@ class Comparison(DTO):
 CONTRACT_MODELS = [
     ErrorEnvelope, AccountView, ConsentPolicy, ConsentRecord, Catalog, CreatePractice, StateCommand,
     RetryCommand, Practice, Operation, AudioAsset, Turn, AnchorAttempt, AttemptList, Event, StreamOpen, StreamReady,
-    PhoneticResult, Report, HistoryPage, Comparison,
+    PhoneticResult, Report, HistoryPage, Comparison, PhoneticWord, CorrectionTopic, CorrectionState,
 ]

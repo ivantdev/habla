@@ -10,9 +10,8 @@ LOCAL_ORIGINS = frozenset(
     for port in (3000, 8000)
 )
 DEMO_SCENARIOS = frozenset({
-    "normal", "anchor_invalid", "anchor_fail_once", "asr_fail_once",
-    "tutor_fail_once", "tts_fail_once", "report_fail_once", "report_unavailable",
-    "commit_fail_once", "slow_evaluation",
+    "normal", "asr_fail_once", "tutor_fail_once", "tts_fail_once", "report_fail_once", "report_unavailable",
+    "commit_fail_once",
 })
 
 
@@ -27,6 +26,8 @@ class Settings:
     model_seconds: float = 10
     upload_seconds: float = 10
     max_anchor_seconds: int = 15
+    llm_url: str = "http://127.0.0.1:8081"
+    voice_url: str = "http://127.0.0.1:8090"
 
     def __post_init__(self):
         root = Path(__file__).resolve().parent.parent
@@ -36,8 +37,8 @@ class Settings:
     @classmethod
     def from_env(cls):
         mode = os.getenv("HABLA_MODE", "fixture")
-        if mode not in {"fixture", "demo"}:
-            raise RuntimeError("HABLA_MODE debe ser fixture o demo.")
+        if mode not in {"fixture", "demo", "real"}:
+            raise RuntimeError("HABLA_MODE debe ser fixture, demo o real.")
         scenario = os.getenv("HABLA_DEMO_SCENARIO", "normal")
         if scenario not in DEMO_SCENARIOS or (scenario != "normal" and mode != "demo"):
             raise RuntimeError("HABLA_DEMO_SCENARIO requiere un escenario del modo demo.")
@@ -50,4 +51,11 @@ class Settings:
         directory = os.getenv("HABLA_DATA_DIR", "data")
         if not directory:
             raise RuntimeError("HABLA_DATA_DIR debe indicar una carpeta.")
-        return cls(Path(directory).resolve(), mode, scenario, member)
+        if mode != "real":
+            return cls(Path(directory).resolve(), mode, scenario, member)
+        # Modelos locales (D-21): el tutor responde por streaming y el análisis de gramática tarda unos 8 s.
+        return cls(
+            Path(directory).resolve(), mode, scenario, member, model_seconds=60,
+            llm_url=os.getenv("HABLA_LLM_URL", "http://127.0.0.1:8081"),
+            voice_url=os.getenv("HABLA_VOICE_URL", "http://127.0.0.1:8090"),
+        )

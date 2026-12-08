@@ -1,29 +1,35 @@
-"""Máquina de estados de SPEC-04 y coordinación de SPEC-06/09 según C-09."""
+"""Máquina de estados de SPEC-04 y recorrido del MVP (D-21): conversación, cierre por tiempo y corrección
+guiada por repetición de 3 temas."""
 
 import asyncio
-from collections.abc import Awaitable, Callable
-from dataclasses import dataclass
+from collections.abc import AsyncIterator, Awaitable, Callable
+from dataclasses import dataclass, field
 from datetime import timedelta
 import logging
 import sqlite3
 import time
 from uuid import UUID, uuid4
 
-from .audio import AudioStore, Corpus, INPUT_RATE, Recording, decode_anchor
+from . import correction as guide
+from .audio import AudioStore, Corpus, INPUT_RATE, Recording
 from .channel import Channel, SpeechEnd, SpeechStart, TUTOR_BYTES, student_frame, tutor_frame
 from .config import Settings
 from .contracts import (
-    AnchorAttempt, Catalog, CreatePractice, Operation, Practice, RetryCommand, Status, Turn, utc_now,
+    Catalog, CorrectionState, CorrectionTopic, CreatePractice, Operation, PhoneticWord, Practice, RetryCommand,
+    Status, Turn, utc_now,
 )
 from .errors import PlatformError, state_conflict
-from .fixtures import CATALOG, REFERENCES
-from .report_validation import validate_draft
-from .simulators import Simulators, TUTOR_RATE, VALIDITY_VERSION
+from .fixtures import CATALOG
+from .report_validation import validate_conversation_report
+from .simulators import Simulators, TUTOR_RATE
 from .storage import PracticeStore, SimulationRecords
 
 
 logger = logging.getLogger("uvicorn.error.habla")
 Work = Callable[[bool, int], Awaitable[None]]
+PARTIAL_FRAMES = 40  # IPA en vivo cada 0,8 s de voz
+LEAD_SECONDS = 0.2  # audio del tutor enviado por delante del reloj de reproducción
+CORRECTION_SECONDS = 240  # tope de audio del estudiante en la corrección
 
 
 class Clock:
@@ -38,6 +44,7 @@ class Capture:
     recording: Recording | None = None
     last_sequence: int = -1
     frames: int = 0
+    partial: asyncio.Task | None = None
 
 
 @dataclass
@@ -47,6 +54,8 @@ class Generation:
     recording: Recording
     task: asyncio.Task | None = None
     emitted_ms: int = 0
+    audio: asyncio.Queue = field(default_factory=asyncio.Queue)  # PCM por frase; None cierra la generación
+    after: Callable[[], None] | None = None  # se llama al terminar de sonar, si no se interrumpió
 
 
 @dataclass
@@ -71,6 +80,9 @@ class Run:
     turn_sequence: int = 0
     received_frames: int = 0
     processing_since: float | None = None
+    closing: bool = False  # el reloj venció: no se aceptan turnos y el tutor se despide
+    analysis: asyncio.Task | None = None
+    correction: CorrectionState | None = None
 
 
 class Orchestrator:
@@ -82,7 +94,11 @@ class Orchestrator:
         self.audio = audio
         self.records = records
         self.clock = clock
-        self.adapters = Simulators(settings.scenario)
+        if settings.mode == "real":
+            from .adapters import RealAdapters
+            self.adapters = RealAdapters(settings)
+        else:
+            self.adapters = Simulators(settings.scenario)
         self.live: Run | None = None
         self.pending_cleanup: set[str] = set()
         self.tasks: set[asyncio.Task] = set()
@@ -105,6 +121,8 @@ class Orchestrator:
         for task in tasks:
             task.cancel()
         await asyncio.gather(*tasks, return_exceptions=True)
+        if closer := getattr(self.adapters, "aclose", None):
+            await closer()
 
     def _background(self, coroutine) -> asyncio.Task:
         task = asyncio.create_task(coroutine)
@@ -119,8 +137,8 @@ class Orchestrator:
         now = self.clock.monotonic()
         if run.view.status == Status.READY and now >= run.ready_deadline:
             self._abort(run, "READY_EXPIRED")
-        elif run.view.status == Status.CONVERSATION and now >= run.deadline:
-            self._close_conversation(run)
+        elif run.view.status == Status.CONVERSATION and now >= run.deadline and not run.closing:
+            self._begin_closing(run)
         elif run.incident and now >= run.incident.deadline:
             self._abort(run, "RETRY_WINDOW_EXPIRED")
 
@@ -168,10 +186,12 @@ class Orchestrator:
             raise state_conflict()
         now = self.clock.wall()
         run.deadline = self.clock.monotonic() + run.view.duration_seconds
-        return self._move(
+        view = self._move(
             run, Status.CONVERSATION, conversation_started_at=now,
             conversation_ends_at=now + timedelta(seconds=run.view.duration_seconds),
         )
+        self._launch(run, lambda retry, version: self._respond(run, "opening", retry, version))
+        return view
 
     def cancel(self, practice_id: str, version: int) -> Operation:
         run = self._run(practice_id, version)
@@ -190,7 +210,9 @@ class Orchestrator:
         run.incident = None
         operation = incident.operation.model_copy(update={"status": "running", "error": None})
         if incident.resume == Status.CONVERSATION and self.clock.monotonic() >= run.deadline:
-            self._move(run, Status.ANCHORS, operation=operation.model_copy(update={"status": "succeeded"}))
+            # El tiempo venció durante el fallo: se omite la despedida y se pasa a la corrección.
+            run.closing = True
+            self._enter_correction(run, operation.model_copy(update={"status": "succeeded"}))
         else:
             self._move(run, incident.resume, operation=operation)
             self._launch(run, incident.work, operation)
@@ -216,18 +238,153 @@ class Orchestrator:
             run.task.cancel()
         run.task = None
 
-    def _close_conversation(self, run: Run) -> None:
-        self._cancel_job(run)
-        self._stop_tutor(run)
+    # ---- Cierre por tiempo y corrección guiada (D-21) ----
+
+    def _begin_closing(self, run: Run) -> None:
+        run.closing = True
+        run.capture = None
+        self._background(self._closing(run))
+
+    async def _closing(self, run: Run) -> None:
+        """Deja terminar la respuesta en curso (ASR, tutor y su audio) y luego el tutor se despide."""
+        while pending := [
+            task for task in (run.task, run.generation.task if run.generation else None) if task and not task.done()
+        ]:
+            await asyncio.wait(pending)
+        if self.live is not run or run.view.status != Status.CONVERSATION:
+            return  # un fallo reintentable lleva a la corrección desde `retry`
+        # El análisis D-20 tarda unos segundos: corre mientras el tutor se despide.
+        run.analysis = self._background(self._analyze(run, False))
+        self._launch(run, lambda retry, version: self._respond(
+            run, "closing", retry, version, after=lambda: self._enter_correction(run),
+        ))
+
+    async def _analyze(self, run: Run, retry: bool) -> list[CorrectionTopic]:
+        turns = self.records.turns(run.view.id)
+        return guide.select_topics(await self.adapters.correction_topics(run.view, turns, retry), turns)
+
+    def _enter_correction(self, run: Run, operation: Operation | None = None) -> None:
+        if self.live is not run:
+            return
         run.capture = None
         self.store.fail_open_operations(
-            run.view.id,
-            PlatformError(409, "CONVERSATION_ENDED", "Terminó el tiempo de conversación.").body(),
+            run.view.id, PlatformError(409, "CONVERSATION_ENDED", "Terminó el tiempo de conversación.").body(),
         )
-        self._move(run, Status.ANCHORS)
+        self._move(run, Status.CORRECTION, operation=operation)
+        run.processing_since = self.clock.monotonic()
+        opening = None  # (estado, frases) de la presentación: un reintento la repite entera
+
+        async def prepare(retry: bool, version: int) -> None:
+            nonlocal opening
+            if run.correction is None:
+                task = run.analysis
+                if task is None or (task.done() and (task.cancelled() or task.exception())):
+                    task = run.analysis = self._background(self._analyze(run, retry))
+                topics = await asyncio.shield(task)
+                if not self._is_current(run, version):
+                    return
+                run.correction = CorrectionState(ready=True, active=None, topics=topics)
+                self._notify_correction(run)
+            if opening is None and all(topic.status == "pending" for topic in run.correction.topics):
+                state, speech = guide.advance(run.correction)
+                opening = state, guide.intro(run.correction.topics) + speech
+            if opening is not None:
+                await self._say(run, version, retry, opening[1], opening[0])
+
+        self._launch(run, prepare)
+
+    def _notify_correction(self, run: Run) -> None:
+        self._notify(run, "correction.updated", run.correction.model_dump(mode="json"))
+
+    def _attempt(self, run: Run, capture: Capture) -> Work:
+        """Intento de repetición: ASR, comprobación (normalizada y, si no coincide, LLM) y fonética de la frase."""
+        said = None
+        outcome = None
+
+        async def work(retry: bool, version: int) -> None:
+            nonlocal said, outcome
+            pcm = capture.recording.path.read_bytes()
+            if said is None:
+                said = (await self.adapters.asr(pcm, retry))["text"]
+                self.tick()
+                if not self._is_current(run, version):
+                    return
+            if not said:
+                self._notify(run, "student.turn_discarded", {"turn_id": capture.turn_id})
+                return
+            if outcome is None:
+                state = run.correction
+                topic = state.topics[state.active]
+                (correct, hint), phonetics = await asyncio.gather(
+                    self._judge(topic.correction_en, said), self._phrase_phonetics(pcm, topic.correction_en),
+                )
+                if not self._is_current(run, version):
+                    return
+                outcome = guide.attempt(state, said, correct, hint, phonetics)
+            await self._say(run, version, retry, outcome[1], outcome[0])
+
+        return work
+
+    async def _judge(self, expected: str, said: str) -> tuple[bool, str | None]:
+        if guide.repeated(expected, said):
+            return True, None
+        return await self.adapters.check_repetition(expected, said)
+
+    async def _phrase_phonetics(self, pcm: bytes, text: str) -> PhoneticWord | None:
+        try:
+            async with asyncio.timeout(3):
+                return PhoneticWord.model_validate(await self.adapters.phonetics_phrase(pcm, text))
+        except Exception as error:  # la fonética es informativa: nunca bloquea la corrección
+            logger.info("phonetics_unavailable stage=phrase cause=%s", type(error).__name__)
+            return None
+
+    async def _say(
+        self, run: Run, version: int, retry: bool, speech: guide.Speech, state: CorrectionState,
+    ) -> None:
+        """Frases fijas de la corrección. El estado nuevo se publica cuando empieza a sonar."""
+
+        async def segments() -> AsyncIterator[tuple[str, bool]]:
+            for item in speech:
+                yield item
+
+        def commit() -> None:
+            run.correction = state
+            self._notify_correction(run)
+
+        finished = state.active is None
+        await self._speak(run, version, retry, segments(), on_start=commit,
+                          after=(lambda: self._launch(run, self._publish(run))) if finished else None)
+
+    def _publish(self, run: Run) -> Work:
+        async def publish(retry: bool, version: int) -> None:
+            practice = run.view
+            draft = self.store.draft(practice.id)
+            if draft is None:
+                turns = self.records.turns(practice.id)
+                topics = run.correction.topics if run.correction else []
+                payload = guide.report(practice, topics, evaluated=bool(guide.student_texts(turns)))
+                draft = validate_conversation_report(payload, practice, turns)
+                self.store.save_draft(draft)
+            self._archive(practice)
+            self.audio.clean(practice.id, set())
+            self.adapters.fault("commit", retry)
+            if not self._is_current(run, version):
+                return
+            self._move(run, Status.COMPLETED, report_id=draft.report.id,
+                       evaluator_version=draft.report.evaluator_version)
+            self._notify(run, "report.ready", {"report_id": draft.report.id, "state_version": run.view.state_version})
+            logger.info("latency metric=report_ready simulation=%s ms=%.1f", self.settings.mode != "real",
+                        (self.clock.monotonic() - run.processing_since) * 1000)
+            self.live = None
+            if run.channel:
+                run.channel.finish()
+
+        return publish
 
     def _abort(self, run: Run, code: str, operation: Operation | None = None) -> bool:
         self._cancel_job(run)
+        if run.analysis and not run.analysis.done():
+            run.analysis.cancel()  # libera el único slot de llama-server para la siguiente práctica
         run.capture = None
         self._move(run, Status.INCOMPLETE, reason_code=code, operation=operation)
         self._stop_tutor(run)
@@ -301,6 +458,11 @@ class Orchestrator:
             except (OSError, sqlite3.Error) as error:
                 logger.warning("practice_work_failed id=%s cause=%s", run.view.id, type(error).__name__)
                 self._job_failed(run, version, resume, work, retrying, self._cleanup_error())
+            except Exception:  # un defecto no debe dejar la práctica colgada sin aviso
+                logger.exception("practice_work_crashed id=%s", run.view.id)
+                self._job_failed(run, version, resume, work, retrying, PlatformError(
+                    500, "INTERNAL_ERROR", "Falló una operación interna.", retryable=True,
+                ))
             finally:
                 if run.task is asyncio.current_task():
                     run.task = None
@@ -332,15 +494,20 @@ class Orchestrator:
         if not can_retry:
             self._abort(run, "RETRY_EXHAUSTED" if retrying else error.code)
 
-    def _conversation(self, channel: Channel) -> Run | None:
+    def _listening(self, channel: Channel) -> Run | None:
+        """La práctica acepta voz del estudiante: conversación antes del cierre o un tema activo de la corrección."""
         self.tick()
         run = self.live
-        if run and run.channel is channel and run.view.status == Status.CONVERSATION:
+        if run is None or run.channel is not channel:
+            return None
+        if run.view.status == Status.CONVERSATION and not run.closing:
+            return run
+        if run.view.status == Status.CORRECTION and run.correction and run.correction.active is not None:
             return run
         return None
 
     def speech_start(self, channel: Channel, command: SpeechStart) -> None:
-        run = self._conversation(channel)
+        run = self._listening(channel)
         if run is None or run.capture is not None or (run.task and not run.task.done()):
             return
         try:
@@ -352,13 +519,16 @@ class Orchestrator:
         if self.records.has_turn(run.view.id, command.turn_id):
             return
         if run.generation:
+            if run.view.status == Status.CORRECTION:
+                return  # la frase modelo no se interrumpe
             same_generation = command.interrupted_generation_id == run.generation.id
             self._stop_tutor(run, (command.heard_until_ms or 0) if same_generation else 0)
         run.capture = Capture(command.turn_id, self._elapsed(run))
 
     def receive_audio(self, channel: Channel, data: bytes) -> None:
-        run = self._conversation(channel)
-        if run is None or run.capture is None or run.received_frames >= run.view.duration_seconds * 50:
+        run = self._listening(channel)
+        limit = (run.view.duration_seconds + CORRECTION_SECONDS) * 50 if run else 0
+        if run is None or run.capture is None or run.received_frames >= limit:
             return
         capture = run.capture
         frame = student_frame(data, channel.id, capture.turn_id)
@@ -373,41 +543,67 @@ class Orchestrator:
         capture.last_sequence = sequence
         capture.frames += 1
         run.received_frames += 1
+        # Si la ventana anterior sigue en curso se descarta esta: la fonética nunca retrasa la conversación.
+        if capture.frames % PARTIAL_FRAMES == 0 and (capture.partial is None or capture.partial.done()):
+            capture.partial = self._background(self._partial_phonetics(run, capture))
+
+    async def _partial_phonetics(self, run: Run, capture: Capture) -> None:
+        try:
+            ipa = await self.adapters.phonetics_partial(capture.recording.path.read_bytes())
+        except Exception as error:  # la fonética es informativa: un fallo no afecta a la práctica
+            logger.info("phonetics_unavailable stage=partial cause=%s", type(error).__name__)
+            return
+        if self.live is run:
+            self._notify(run, "phonetics.partial", {"turn_id": capture.turn_id, "ipa": ipa})
+
+    async def _turn_phonetics(self, run: Run, turn_id: str, pcm: bytes, words: list[dict]) -> None:
+        try:
+            rows = [PhoneticWord.model_validate(row).model_dump(mode="json")
+                    for row in await self.adapters.phonetics_words(pcm, words)]
+        except Exception as error:
+            logger.info("phonetics_unavailable stage=turn cause=%s", type(error).__name__)
+            return
+        if self.live is run:
+            self._notify(run, "phonetics.turn", {"turn_id": turn_id, "words": rows})
 
     def speech_end(self, channel: Channel, command: SpeechEnd) -> None:
-        run = self._conversation(channel)
+        run = self._listening(channel)
         if run is None or run.capture is None or run.capture.turn_id != command.turn_id:
             return
         capture = run.capture
         run.capture = None
         if capture.recording is None or command.last_chunk_seq != capture.last_sequence:
+            self._notify(run, "student.turn_discarded", {"turn_id": capture.turn_id})
             return
         self.audio.mark_available(capture.recording, capture.frames * 20)
+        if run.view.status == Status.CORRECTION:
+            self._launch(run, self._attempt(run, capture))
+            return
         start = self.clock.monotonic()
         end_ms = min(run.view.duration_seconds * 1000, max(
             self._elapsed(run), capture.start_ms + capture.frames * 20,
         ))
-        student_text = None
-        tutor_text = None
+        transcript = None
 
         async def answer(retry: bool, version: int) -> None:
-            nonlocal student_text, tutor_text
-            if student_text is None:
-                text = await self.adapters.asr(capture.recording.path.read_bytes(), retry)
+            nonlocal transcript
+            if transcript is None:
+                pcm = capture.recording.path.read_bytes()
+                result = await self.adapters.asr(pcm, retry)
                 self.tick()
                 if not self._is_current(run, version):
                     return
-                if text:
-                    self._turn(run, capture.turn_id, "student", text, "final", capture.recording,
+                if result["text"]:
+                    self._turn(run, capture.turn_id, "student", result["text"], "final", capture.recording,
                                capture.start_ms, end_ms)
-                student_text = text
-            if tutor_text is None:
-                tutor_text = await self.adapters.tutor(run.view, run.catalog, retry)
-            response = await self.adapters.tts(tutor_text, retry)
-            self.tick()
-            if not self._is_current(run, version):
+                    self._background(self._turn_phonetics(run, capture.turn_id, pcm, result["words"]))
+                transcript = result
+            if not transcript["text"]:
+                self._notify(run, "student.turn_discarded", {"turn_id": capture.turn_id})
                 return
-            self._speak(run, tutor_text, response, start)
+            if run.closing:
+                return  # la despedida responde a este turno
+            await self._respond(run, "conversation", retry, version, started=start)
 
         self._launch(run, answer)
 
@@ -429,7 +625,57 @@ class Orchestrator:
         self._notify(run, "transcript.updated", turn.model_dump(mode="json"))
         return turn
 
-    def _speak(self, run: Run, text: str, pcm: bytes, student_ended_at: float) -> None:
+    # ---- Voz del tutor ----
+
+    async def _respond(
+        self, run: Run, phase: str, retry: bool, version: int, started: float | None = None,
+        after: Callable[[], None] | None = None,
+    ) -> None:
+        """Respuesta del LLM en la fase dada, sintetizada y enviada frase a frase."""
+        turns = self.records.turns(run.view.id)
+
+        async def segments() -> AsyncIterator[tuple[str, bool]]:
+            said = False
+            async for sentence in self.adapters.tutor(run.view, run.catalog, turns, phase, retry):
+                said = True
+                yield sentence, False
+            if not said:  # sin audio el micrófono del estudiante seguiría esperando al tutor
+                logger.info("tutor_empty_reply phase=%s", phase)
+                yield guide.FALLBACK[phase], False
+
+        await self._speak(run, version, retry, segments(), started=started, after=after)
+
+    async def _speak(
+        self, run: Run, version: int, retry: bool, segments: AsyncIterator[tuple[str, bool]],
+        started: float | None = None, on_start: Callable[[], None] | None = None,
+        after: Callable[[], None] | None = None,
+    ) -> None:
+        """Sintetiza cada fragmento en cuanto llega y lo encola en una sola generación de audio."""
+        generation = None
+        async for text, slow in segments:
+            pcm = await self.adapters.tts(text, retry, slow)
+            self.tick()
+            if not self._is_current(run, version) or (generation and run.generation is not generation):
+                return
+            if generation is None:
+                if on_start:
+                    on_start()
+                generation = self._open_generation(run, started, text)
+            else:
+                generation.turn = generation.turn.model_copy(update={"text": f"{generation.turn.text} {text}"})
+                self.records.write_turn(generation.turn)
+                self._notify(run, "transcript.updated", generation.turn.model_dump(mode="json"))
+            generation.audio.put_nowait(pcm)
+        if generation is None:
+            if on_start:
+                on_start()
+            if after:
+                after()
+            return
+        generation.after = after
+        generation.audio.put_nowait(None)
+
+    def _open_generation(self, run: Run, student_ended_at: float | None, text: str) -> Generation:
         recording = self.audio.create(run.view.id, "conversation_temp", TUTOR_RATE)
         elapsed = self._elapsed(run)
         turn = self._turn(run, str(uuid4()), "tutor", text, "partial", recording, elapsed, elapsed)
@@ -440,25 +686,38 @@ class Orchestrator:
 
         async def play() -> None:
             try:
-                for sequence, offset in enumerate(range(0, len(pcm), TUTOR_BYTES)):
-                    self.tick()
-                    if run.generation is not generation:
-                        return
-                    chunk = pcm[offset:offset + TUTOR_BYTES].ljust(TUTOR_BYTES, b"\0")
-                    self.audio.append(recording, chunk)
-                    run.channel.send(tutor_frame(run.channel.id, turn.id, generation.id, sequence, chunk))
-                    generation.emitted_ms += 20
-                    if sequence == 0:
-                        logger.info("latency metric=tutor_first_frame_queued simulation=true ms=%.1f",
-                                    (self.clock.monotonic() - student_ended_at) * 1000)
-                    await asyncio.sleep(0.02)
+                sequence = 0
+                base = None  # reloj absoluto: el frame n sale en base + n·20 ms menos el adelanto
+                while (pcm := await generation.audio.get()) is not None:
+                    if base is not None and time.monotonic() > base + sequence * 0.02:
+                        base = time.monotonic() - sequence * 0.02  # hubo un hueco: sin ráfaga de recuperación
+                    for offset in range(0, len(pcm), TUTOR_BYTES):
+                        self.tick()
+                        if run.generation is not generation:
+                            return
+                        chunk = pcm[offset:offset + TUTOR_BYTES].ljust(TUTOR_BYTES, b"\0")
+                        self.audio.append(generation.recording, chunk)
+                        run.channel.send(tutor_frame(run.channel.id, generation.turn.id, generation.id, sequence, chunk))
+                        generation.emitted_ms += 20
+                        if base is None:
+                            base = time.monotonic()
+                            if student_ended_at is not None:
+                                logger.info("latency metric=tutor_first_frame_queued simulation=%s ms=%.1f",
+                                            self.settings.mode != "real",
+                                            (self.clock.monotonic() - student_ended_at) * 1000)
+                        sequence += 1
+                        if (delay := base + sequence * 0.02 - LEAD_SECONDS - time.monotonic()) > 0:
+                            await asyncio.sleep(delay)
                 self._finish_tutor(run, generation, None)
                 self._notify(run, "tutor.audio_ended", ids)
+                if generation.after and self.live is run:
+                    generation.after()
             except (OSError, sqlite3.Error):
                 if self.live is run:
                     self._abort(run, "AUDIO_STORAGE_FAILED")
 
         generation.task = self._background(play())
+        return generation
 
     def _finish_tutor(self, run: Run, generation: Generation, heard: int | None) -> None:
         run.generation = None
@@ -487,103 +746,3 @@ class Orchestrator:
         })
         logger.info("latency metric=interrupt_server simulation=true ms=%.1f",
                     (self.clock.monotonic() - started) * 1000)
-
-    def check_anchor_phase(self, practice_id: str) -> None:
-        if self._run(practice_id).view.status != Status.ANCHORS:
-            raise state_conflict()
-
-    def submit_anchor(
-        self, practice_id: str, version: int, phrase_id: str, data: bytes, media_type: str,
-    ) -> AnchorAttempt:
-        run = self._run(practice_id, version)
-        if run.view.status != Status.ANCHORS:
-            raise state_conflict()
-        attempts = self.records.attempts(practice_id)
-        if any(item.status == "pending" for item in attempts):
-            raise PlatformError(409, "ATTEMPT_PENDING", "Espera el resultado del intento pendiente.")
-        expected = run.catalog.anchors[sum(item.status == "valid" for item in attempts)]
-        if phrase_id != expected.id:
-            raise PlatformError(409, "PHRASE_CLOSED", "La frase no corresponde al turno actual.")
-        number = 1 + sum(item.phrase_id == phrase_id for item in attempts)
-        if number > 3:
-            raise PlatformError(409, "ATTEMPTS_EXHAUSTED", "Se agotaron los intentos de esta frase.")
-        data, duration = decode_anchor(data, media_type, self.settings.max_anchor_seconds)
-        recording = self.audio.create(practice_id, "anchor", INPUT_RATE, data, duration)
-        attempt = AnchorAttempt(
-            id=str(uuid4()), practice_id=practice_id, phrase_id=phrase_id, attempt_number=number,
-            audio_id=recording.asset.id, status="pending", validity_version=VALIDITY_VERSION,
-        )
-        self.records.write_attempt(attempt)
-
-        async def validate(retry: bool, expected_version: int) -> None:
-            reason = await self.adapters.validate_anchor(data, retry)
-            if not self._is_current(run, expected_version):
-                return
-            if reason:
-                if corpus := self._corpus(practice_id):
-                    corpus.copy_recording(recording)
-                self.audio.discard(recording)
-            else:
-                self.audio.mark_available(recording, duration)
-            status = "invalid" if reason else "valid"
-            result = attempt.model_copy(update={"status": status, "invalid_reason": reason})
-            self.records.write_attempt(result)
-            self._notify(run, "anchor.validated", {
-                "attempt_id": result.id, "phrase_id": phrase_id, "status": status,
-                "invalid_reason": reason, "attempts_remaining": 3 - number if reason else 0,
-            })
-            if reason and number == 3:
-                self._abort(run, "ATTEMPTS_EXHAUSTED")
-            elif not reason and expected.position == 5:
-                self._move(run, Status.PROCESSING)
-                run.processing_since = self.clock.monotonic()
-                self._launch(run, lambda retry, version: self._process(run, retry, version))
-
-        self._launch(run, validate)
-        return attempt
-
-    async def _process(self, run: Run, retry: bool, version: int) -> None:
-        practice = run.view
-        attempts = [item for item in self.records.attempts(practice.id) if item.status == "valid"]
-        retained = {item.audio_id: self.audio.get(item.audio_id) for item in attempts}
-        if len(retained) != 5 or any(
-            item.asset.status != "available" or not item.path.is_file() for item in retained.values()
-        ):
-            raise PlatformError(503, "INPUT_UNAVAILABLE", "No están disponibles las cinco muestras válidas.")
-        draft = self.store.draft(practice.id)
-        if draft is None:
-            self._notify(run, "processing.updated", {"stage": "acoustic"})
-            results = []
-            collecting = self.store.corpus_member(practice.id) is not None
-            for phrase, attempt in zip(run.catalog.anchors, attempts, strict=True):
-                result = await self.adapters.evaluate(practice, phrase, retained[attempt.audio_id])
-                if not self._is_current(run, version):
-                    return
-                results.append(result)
-                if collecting:
-                    self.store.save_evidence(practice.id, results)
-            self._notify(run, "processing.updated", {"stage": "linguistic"})
-            turns = self.records.turns(practice.id)
-            vocabulary = await self.adapters.linguistic(turns)
-            self._notify(run, "processing.updated", {"stage": "report"})
-            payload = await self.adapters.build_report(practice, run.catalog, results, vocabulary, retry)
-            if not self._is_current(run, version):
-                return
-            draft = validate_draft(
-                payload, results, practice, run.catalog, attempts,
-                {key: value.asset.duration_ms for key, value in retained.items()}, turns, set(REFERENCES),
-            )
-            self.store.save_draft(draft)
-        self._notify(run, "processing.updated", {"stage": "cleanup"})
-        self._archive(practice)
-        self.audio.clean(practice.id, set(retained))
-        self.adapters.fault("commit", retry)
-        if not self._is_current(run, version):
-            return
-        self._move(run, Status.COMPLETED, report_id=draft.report.id, evaluator_version=draft.report.evaluator_version)
-        self._notify(run, "report.ready", {"report_id": draft.report.id, "state_version": run.view.state_version})
-        logger.info("latency metric=report_ready simulation=true ms=%.1f",
-                    (self.clock.monotonic() - run.processing_since) * 1000)
-        self.live = None
-        if run.channel:
-            run.channel.finish()

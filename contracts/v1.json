@@ -571,6 +571,143 @@
       "title": "ConsentRecord",
       "type": "object"
     },
+    "CorrectionState": {
+      "additionalProperties": false,
+      "properties": {
+        "active": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Active"
+        },
+        "ready": {
+          "title": "Ready",
+          "type": "boolean"
+        },
+        "topics": {
+          "items": {
+            "$ref": "#/$defs/CorrectionTopic"
+          },
+          "maxItems": 3,
+          "title": "Topics",
+          "type": "array"
+        }
+      },
+      "required": [
+        "ready",
+        "active",
+        "topics"
+      ],
+      "title": "CorrectionState",
+      "type": "object"
+    },
+    "CorrectionTopic": {
+      "additionalProperties": false,
+      "description": "Tema de la corrección guiada por repetición (D-21).",
+      "properties": {
+        "attempts": {
+          "maximum": 2,
+          "minimum": 0,
+          "title": "Attempts",
+          "type": "integer"
+        },
+        "category": {
+          "enum": [
+            "grammar",
+            "vocabulary"
+          ],
+          "title": "Category",
+          "type": "string"
+        },
+        "correction_en": {
+          "title": "Correction En",
+          "type": "string"
+        },
+        "explanation_es": {
+          "title": "Explanation Es",
+          "type": "string"
+        },
+        "hint_en": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Hint En"
+        },
+        "id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "last_attempt": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Last Attempt"
+        },
+        "phonetics": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PhoneticWord"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "status": {
+          "enum": [
+            "pending",
+            "active",
+            "achieved",
+            "review"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "student_quote": {
+          "title": "Student Quote",
+          "type": "string"
+        },
+        "turn_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Turn Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "category",
+        "turn_id",
+        "student_quote",
+        "correction_en",
+        "explanation_es",
+        "status",
+        "attempts"
+      ],
+      "title": "CorrectionTopic",
+      "type": "object"
+    },
     "Coverage": {
       "additionalProperties": false,
       "properties": {
@@ -968,6 +1105,18 @@
           "title": "Category",
           "type": "string"
         },
+        "correction_en": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Correction En"
+        },
         "evidence_refs": {
           "items": {
             "maxLength": 128,
@@ -1042,6 +1191,22 @@
           ],
           "default": null,
           "title": "Reference Scope"
+        },
+        "repetition": {
+          "anyOf": [
+            {
+              "enum": [
+                "achieved",
+                "review"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Repetition"
         },
         "student_quote": {
           "anyOf": [
@@ -1231,6 +1396,77 @@
         "evidence"
       ],
       "title": "PhoneticResult",
+      "type": "object"
+    },
+    "PhoneticWord": {
+      "additionalProperties": false,
+      "description": "Lo que oye el reconocedor fonético en una palabra o frase (D-21). No es nota ni diagnóstico.",
+      "properties": {
+        "differences": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Differences"
+        },
+        "end": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "End"
+        },
+        "expected": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Expected"
+        },
+        "heard": {
+          "title": "Heard",
+          "type": "string"
+        },
+        "start": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Start"
+        },
+        "word": {
+          "title": "Word",
+          "type": "string"
+        }
+      },
+      "required": [
+        "word",
+        "heard"
+      ],
+      "title": "PhoneticWord",
       "type": "object"
     },
     "Practice": {
@@ -1602,6 +1838,7 @@
         "ready",
         "conversation",
         "anchors",
+        "correction",
         "processing",
         "recoverable_error",
         "completed",

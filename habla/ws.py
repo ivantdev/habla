@@ -98,8 +98,11 @@ async def serve_stream(socket: WebSocket, practice_id: str, orchestrator: Orches
     except (WebSocketDisconnect, OSError, sqlite3.Error):
         pass
     finally:
-        for task in tasks:
-            task.cancel()
-        await asyncio.gather(*tasks, return_exceptions=True)
+        # Antes de esperar: si el servidor cancela esta tarea al cerrarse el socket, el `await` se interrumpe
+        # y la práctica quedaría activa con el canal cerrado.
         if channel:
             orchestrator.detach(channel)
+        # Sin `await`: si el servidor cancela esta tarea mientras espera a las hijas, la cancelación se cuenta dos
+        # veces y escapa del ámbito que la pidió (se veía como CancelledError al cerrar el TestClient).
+        for task in tasks:
+            task.cancel()
