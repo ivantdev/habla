@@ -41,7 +41,9 @@ else
 fi
 
 # Con dos GPU visibles, cuda:0 es la primera de VOZ_GPUS (Libra-TTS) y cuda:1 la segunda (Cohere y XLSR).
+# expandable_segments: menos fragmentación de la memoria de PyTorch, que comparte cada GPU con llama-server.
 export CUDA_VISIBLE_DEVICES=${VOZ_GPUS:-1,0} VOZ_MODELOS=$M HF_HUB_OFFLINE=1 HF_HUB_DISABLE_TELEMETRY=1
+export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
 export VOZ_DISPOSITIVO_ASR=${VOZ_DISPOSITIVO_ASR:-cuda:1}
 cd "$AQUI/voz"
 nohup $H/venv-voz/bin/python -m uvicorn servicio:app --host 127.0.0.1 --port 8090 \

@@ -15,6 +15,7 @@ no una nota ni un diagnóstico validado (docs/experiments/COMITE-APR.md).
 
 import asyncio
 import base64
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
 import os
 from pathlib import Path
@@ -96,9 +97,27 @@ class Modelos:
         return {"text": texto[0].strip(), "words": palabras}
 
     def sintetizar(self, texto: str, lento: bool) -> np.ndarray:
+        """Libra comparte GPU con llama-server y le queda poco margen. Si se queda sin memoria, libera la caché y
+        reintenta; si vuelve a fallar, sintetiza la frase en dos mitades (pide menos memoria a la vez)."""
         estilo = {"style": "calm", "pace": "slow"} if lento else {}
         with self.cerrojos["tts"]:
-            return self.tts.synthesize(texto, voice=VOZ_TUTOR, lang="en", **estilo)
+            try:
+                return self.tts.synthesize(texto, voice=VOZ_TUTOR, lang="en", **estilo)
+            except torch.OutOfMemoryError:
+                print(f"tts_sin_memoria palabras={len(texto.split())}; se reintenta", flush=True)
+                torch.cuda.empty_cache()
+            try:
+                return self.tts.synthesize(texto, voice=VOZ_TUTOR, lang="en", **estilo)
+            except torch.OutOfMemoryError:
+                torch.cuda.empty_cache()
+                palabras = texto.split()
+                if len(palabras) < 4:
+                    raise
+                mitad = len(palabras) // 2
+                partes = [" ".join(palabras[:mitad]), " ".join(palabras[mitad:])]
+                print(f"tts_sin_memoria palabras={len(palabras)}; se sintetiza en dos partes", flush=True)
+                return np.concatenate([self.tts.synthesize(parte, voice=VOZ_TUTOR, lang="en", **estilo)
+                                       for parte in partes])
 
     def logits(self, audio: np.ndarray) -> np.ndarray:
         audio = np.pad(audio, (0, max(0, TASA // 10 - len(audio))))  # XLSR falla con menos de unos 25 ms
@@ -223,7 +242,7 @@ def salud():
 async def asr(request: Request):
     """Cuerpo: PCM s16le 16 kHz. Devuelve el texto literal (verbatim) y las palabras con tiempos."""
     audio = pcm(await request.body())
-    return await _hilo(modelos.transcribir, audio)
+    return await _hilo("asr", modelos.transcribir, audio)
 
 
 class PedidoTTS(BaseModel):
@@ -235,7 +254,7 @@ class PedidoTTS(BaseModel):
 @app.post("/tts")
 async def tts(pedido: PedidoTTS):
     """Devuelve PCM s16le mono a `rate` Hz (se remuestrea desde los 24 kHz de Libra)."""
-    audio = await _hilo(modelos.sintetizar, pedido.text, pedido.slow)
+    audio = await _hilo("tts", modelos.sintetizar, pedido.text, pedido.slow)
     if pedido.rate != modelos.tts_rate:
         x = np.arange(0, len(audio), modelos.tts_rate / pedido.rate)
         audio = np.interp(x, np.arange(len(audio)), audio)
@@ -246,7 +265,7 @@ async def tts(pedido: PedidoTTS):
 async def fonetica_libre(request: Request):
     """IPA que oye el reconocedor en el audio recibido (decodificación CTC libre, sin texto)."""
     audio = pcm(await request.body())
-    logits = await _hilo(modelos.logits, audio)
+    logits = await _hilo("fon", modelos.logits, audio)
     return {"ipa": modelos.ipa_libre(logits)}
 
 
@@ -258,11 +277,17 @@ class PedidoPalabras(BaseModel):
 @app.post("/fonetica/palabras")
 async def fonetica_palabras(pedido: PedidoPalabras):
     audio = pcm(base64.b64decode(pedido.pcm_b64))
-    return {"words": await _hilo(comparar_palabras, modelos, audio, pedido.words)}
+    return {"words": await _hilo("fon", comparar_palabras, modelos, audio, pedido.words)}
 
 
-async def _hilo(funcion, *args):
-    return await asyncio.to_thread(funcion, *args)
+# Un hilo fijo por modelo. Con el grupo genérico de asyncio (hasta ~28 hilos), cada hilo nuevo que toca la GPU
+# crea su propio contexto de cuBLAS con memoria reservada: la VRAM crecía durante la sesión hasta que Libra-TTS,
+# que comparte GPU con llama-server, se quedaba sin memoria (CUBLAS_STATUS_ALLOC_FAILED / OutOfMemoryError).
+EJECUTORES = {clave: ThreadPoolExecutor(1, thread_name_prefix=clave) for clave in ("asr", "tts", "fon")}
+
+
+async def _hilo(clave: str, funcion, *args):
+    return await asyncio.get_running_loop().run_in_executor(EJECUTORES[clave], funcion, *args)
 
 
 class PedidoFrase(BaseModel):
@@ -273,4 +298,4 @@ class PedidoFrase(BaseModel):
 @app.post("/fonetica/frase")
 async def fonetica_frase(pedido: PedidoFrase):
     audio = pcm(base64.b64decode(pedido.pcm_b64))
-    return await _hilo(comparar_frase, modelos, audio, pedido.text)
+    return await _hilo("fon", comparar_frase, modelos, audio, pedido.text)
