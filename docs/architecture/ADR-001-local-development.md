@@ -6,7 +6,7 @@
 
 ## Entorno y módulos
 
-FastAPI con Python 3.12 sirve HTTP y WebSocket en `127.0.0.1:8000`. React y Vite sirven el cliente en `127.0.0.1:3000` y reenvían ambos protocolos bajo `/api/v1`. Se usa un origen local único desde el navegador, con validación de los orígenes loopback declarados en [config.py](../../habla/config.py). Los comandos y requisitos están en el [README](../../README.md).
+FastAPI con Python 3.12 sirve HTTP y WebSocket en `127.0.0.1:8000`. React y Vite sirven el cliente en `127.0.0.1:3000` y reenvían ambos protocolos bajo `/api/v1`. Se usa un origen local único desde el navegador, con validación de los orígenes loopback declarados en [config.py](../../habla/config.py). Para presentar desde otra red, `HABLA_PUBLIC_ORIGIN` admite además un único origen HTTPS de túnel ([DEMO-TUNEL](../verification/DEMO-TUNEL.md)). Los comandos y requisitos están en el [README](../../README.md).
 
 SQLite proporciona una transacción de estado y un índice de reserva único. Audio conserva los bytes en un directorio privado. El backend ejecuta una sola instancia y lanza tareas asíncronas por práctica con versión de estado. Los adaptadores reales deberán ejecutar la inferencia bloqueante fuera del bucle de atención HTTP y WebSocket.
 

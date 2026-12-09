@@ -15,7 +15,7 @@ Sin GPU, el modo `fixture` (por defecto) recorre el mismo flujo con audio y mode
 Haz clic en el diagrama para ampliarlo.
 
 1. **Interfaz y proxy.** React muestra la práctica, el informe y el historial. Vite sirve la interfaz en el puerto `3000` y reenvía las solicitudes de `/api/v1` a FastAPI en el puerto `8000`.
-2. **HTTP y WebSocket.** Por HTTP, la interfaz consulta datos JSON. El WebSocket lleva los eventos (transcripción, fonética en vivo y estado de la corrección) y el audio PCM: el micrófono del estudiante a 16 kHz y la voz del tutor a 24 kHz.
+2. **HTTP y WebSocket.** Por HTTP, la interfaz consulta datos JSON. El WebSocket lleva los eventos (transcripción, fonética de cada turno y estado de la corrección) y el audio PCM: el micrófono del estudiante a 16 kHz y la voz del tutor a 24 kHz.
 3. **Orquestación e informe.** El orquestador controla el estado y el reloj de la práctica: conversación, cierre y corrección. Coordina los adaptadores de voz, tutor, fonética y gramática, que son simulados (`habla/simulators.py`) o reales (`habla/adapters/`). Pasa el informe por la barrera de citas y lo publica tras limpiar el audio temporal. El diagrama aún muestra el flujo anterior con frases ancla.
 4. **Almacenamiento e historial.** SQLite guarda el estado de las sesiones, los informes y los metadatos de audio. El gestor de audio guarda las muestras disponibles en `data/audio/` por defecto. Si el equipo activa el corpus, el orquestador archiva una copia de la sesión antes de limpiar.
 
@@ -82,6 +82,8 @@ Requiere Linux, GPU NVIDIA y los modelos y entornos de `~/modelos-habla` (`HABLA
 3. Abre la práctica y permite el micrófono. Usa auriculares si puedes: el turno termina tras la pausa que elijas en «Tiempo para pensar» (1, 1,5 o 2,5 s) y, si vuelves a hablar fuerte mientras el tutor responde, el tutor se calla y continúas tu turno; sin auriculares, su voz podría cortarlo.
 
 El servicio de voz (`servicios/voz/servicio.py`) corre en su propio entorno (`venv-voz`: torch 2.15 y la rama main de transformers) y la API lo llama por HTTP. Si no está instalado `espeak-ng`, usa la libespeak-ng que trae `piper-tts` para la IPA esperada. Para usar la de Ivan, instala el paquete del sistema (`sudo apt install espeak-ng`). Mediciones y versiones en [MVP-VOZ.md](docs/experiments/MVP-VOZ.md).
+
+Para presentar desde otra red (por ejemplo, un auditorio) con este PC como backend, publica la web por un túnel HTTPS de Cloudflare y define `HABLA_PUBLIC_ORIGIN` con su URL. [Presentar con Cloudflare Tunnel](docs/verification/DEMO-TUNEL.md)
 
 Para probar el recorrido sin navegador (turnos sintetizados con Libra, reloj adelantado) o medir la latencia, con los servidores en marcha: `PYTHONPATH=. ~/modelos-habla/venv-voz/bin/python servicios/recorrido.py` (`--latencia 4` para 20 turnos).
 

@@ -25,7 +25,7 @@ El recorrido de [D-21](../REQUIREMENTS.md):
 | Servicio de voz (STT, TTS y fonética) | [`servicios/voz/servicio.py`](../../servicios/voz/servicio.py), [`servicios/servidores.sh`](../../servicios/servidores.sh), [`servicios/recorrido.py`](../../servicios/recorrido.py) |
 | Adaptadores reales | [`habla/adapters/`](../../habla/adapters/): cliente de voz, tutor con historial y streaming, analizador D-20 y juez de repeticiones |
 | Corrección | [`habla/correction.py`](../../habla/correction.py): selección de temas, plantillas del tutor, intentos e informe |
-| Orquestación | [`habla/orchestration.py`](../../habla/orchestration.py): fase de cierre, estado `correction`, fonética en vivo, síntesis frase a frase y sin anclas |
+| Orquestación | [`habla/orchestration.py`](../../habla/orchestration.py): fase de cierre, estado `correction`, fonética al cerrar cada turno (la IPA en vivo se retiró el 2026-12-08, ver [DEMO-TUNEL](DEMO-TUNEL.md#incidente-falta-de-memoria-en-la-gpu)), síntesis frase a frase y sin anclas |
 | Contratos | `Status.CORRECTION`, `CorrectionState`, `CorrectionTopic` y `PhoneticWord`; `Observation` gana `correction_en` y `repetition`. Regenerados `contracts/v1.json` y los fixtures. |
 | Web | [`web/src/microphone.js`](../../web/src/microphone.js) (VAD semidúplex con pre-roll) y [`web/src/Practice.jsx`](../../web/src/Practice.jsx) (panel fonético, aviso de tiempo cumplido, pantalla de corrección y pantalla final) |
 | Política del tutor | La fase `closing` anuncia la corrección ([POLITICA-TUTOR.md](../content/POLITICA-TUTOR.md)). |

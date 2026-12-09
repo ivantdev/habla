@@ -23,7 +23,7 @@ El MVP cambia la voz del prototipo ([flujo-agente](../../spikes/flujo-agente/REA
 | TTS | `Ekam/Libra-TTS` HF `a29b9e6`, paquete `libra-tts` 0.1.1 (git `2642632`), 24 kHz | Apache-2.0 | servicio de voz, GPU física 1 |
 | Fonética | `facebook/wav2vec2-xlsr-53-espeak-cv-ft` `2c73378`, fp16; IPA esperada con eSpeak NG | Apache-2.0 | servicio de voz, GPU física 0 |
 
-- **Configuración de llama-server:** `-c 8192 -np 1 --jinja -sm tensor -fa on --swa-full --spec-type draft-mtp --spec-draft-n-max 3`, es decir, la de la §9.5 de [calidad del tutor](CALIDAD-Y-LATENCIA-TUTOR.md#95-lectura-y-configuración-recomendada). Caché KV en f16.
+- **Configuración de llama-server:** `-c 8192 -np 1 --jinja -sm tensor -fa on --swa-full --spec-type draft-mtp --spec-draft-n-max 3`, es decir, la de la §9.5 de [calidad del tutor](CALIDAD-Y-LATENCIA-TUTOR.md#95-lectura-y-configuración-recomendada). Caché KV en q8_0 (`-ctk q8_0 -ctv q8_0`) desde 2026-12-08: con f16 quedaban ~0,5 GB libres en la GPU de Cohere y XLSR, y un turno de ~29 s agotó la memoria ([DEMO-TUNEL](../verification/DEMO-TUNEL.md#incidente-falta-de-memoria-en-la-gpu)). Con q8_0 la calidad D-20 fue P 0,916 / R 0,983 frente a 0,921 / 0,983 con f16; no se volvió a medir la política del tutor (D-19).
 - **Entorno de voz (`~/modelos-habla/venv-voz`):**
   - Python 3.12.15;
   - torch 2.15.0+cu132;
@@ -36,7 +36,7 @@ El MVP cambia la voz del prototipo ([flujo-agente](../../spikes/flujo-agente/REA
   - Ryzen 9 7900X;
   - 26 GB de RAM;
   - Linux 7.0.
-- **VRAM con todo cargado:** 15,5 y 15,8 GB de 16,3 GB tras la corrida de latencia. Libra va sola en una GPU porque reserva mucha memoria al sintetizar. Cohere y XLSR comparten la otra.
+- **VRAM con todo cargado:** 15,5 y 15,8 GB de 16,3 GB tras la corrida de latencia con caché f16; 14,1 y 14,1 GB tras un recorrido completo con q8_0. Libra va sola en una GPU porque reserva mucha memoria al sintetizar. Cohere y XLSR comparten la otra.
 - **Arranque:** [`servicios/servidores.sh`](../../servicios/servidores.sh). El servicio está en [`servicios/voz/servicio.py`](../../servicios/voz/servicio.py) y reutiliza sin modificarlas las funciones de `spikes/phonetic-evaluation/` de la rama `ivan/s01-calibrador-local`.
 
 ## 2. Fidelidad del ASR
