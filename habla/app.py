@@ -13,7 +13,7 @@ from starlette.exceptions import HTTPException
 from .audio import AudioStore
 from .config import Settings
 from .contracts import (
-    AttemptList, Catalog, Comparison, CreatePractice, ErrorEnvelope, HistoryPage, Operation,
+    AttemptList, Catalog, Comparison, Conversation, CreatePractice, ErrorEnvelope, HistoryPage, Operation,
     Practice, Report, RetryCommand, StateCommand, Status,
 )
 from .errors import PlatformError, not_found
@@ -135,6 +135,10 @@ def create_app(settings: Settings | None = None, clock: Clock | None = None) -> 
     async def cancel(request: Request, practice_id: str, command: StateCommand):
         return services(request).cancel(practice_id, command.state_version)
 
+    @app.post(f"{API}/practices/{{practice_id}}/finish", response_model=Operation, status_code=202)
+    async def finish(request: Request, practice_id: str, command: StateCommand):
+        return services(request).finish(practice_id, command.state_version)
+
     @app.post(f"{API}/practices/{{practice_id}}/retry", response_model=Operation, status_code=202)
     async def retry(request: Request, practice_id: str, command: RetryCommand):
         return services(request).retry(practice_id, command)
@@ -144,6 +148,12 @@ def create_app(settings: Settings | None = None, clock: Clock | None = None) -> 
         orchestrator = services(request)
         orchestrator.store.get(practice_id)
         return AttemptList(items=orchestrator.records.attempts(practice_id))
+
+    @app.get(f"{API}/practices/{{practice_id}}/conversation", response_model=Conversation)
+    async def conversation(request: Request, practice_id: str):
+        orchestrator = services(request)
+        orchestrator.store.get(practice_id)  # autorización antes de consultar turnos
+        return Conversation(items=orchestrator.records.turns(practice_id))
 
     @app.get(f"{API}/practices/{{practice_id}}/report", response_model=Report)
     async def report(request: Request, practice_id: str):

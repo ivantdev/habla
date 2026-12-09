@@ -3,10 +3,11 @@ import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom"
 import { ArrowLeft, ArrowRight, AudioLines, History as HistoryIcon, Scale, Search } from "lucide-react";
 import { api, practicePath, reasonLabel, statusLabel } from "./api.js";
 import { EmptyState, PageHeading, StatusBadge } from "./ui.jsx";
+import { PronunciationComparison } from "./PhoneticsPanel.jsx";
 
 const formatDate = new Intl.DateTimeFormat("es", { dateStyle: "medium", timeStyle: "short" });
 const categories = {
-  pronunciation: { name: "Pronunciación", id: "pronunciacion", description: "Este MVP no la evalúa: la fonética en vivo solo muestra lo que oye el reconocedor." },
+  pronunciation: { name: "Pronunciación", id: "pronunciacion", description: "Puedes consultar la transcripción fonética durante la conversación." },
   grammar: { name: "Gramática", id: "gramatica", description: "Observaciones basadas en la transcripción." },
   vocabulary: { name: "Vocabulario", id: "vocabulario", description: "Uso de palabras y expresiones en la conversación." },
 };
@@ -173,12 +174,16 @@ function RecordingPair({ audioId, referenceId }) {
 export function Session({ catalog }) {
   const { id } = useParams();
   const [detail, setDetail] = useState(null);
+  const [conversation, setConversation] = useState(null);
+  const [conversationError, setConversationError] = useState("");
   const [error, setError] = useState("");
   useEffect(() => {
     const controller = new AbortController();
     const params = { signal: controller.signal };
     setDetail(null);
     setError("");
+    setConversation(null);
+    setConversationError("");
     const path = practicePath(id);
     api(path, "Practice", params).then(async (view) => {
       const extras = view.status === "completed" ? await Promise.all([
@@ -186,6 +191,9 @@ export function Session({ catalog }) {
       ]) : [];
       if (!controller.signal.aborted) setDetail({ view, report: extras[0], attempts: extras[1]?.items ?? [] });
     }).catch((error) => { if (error.name !== "AbortError") setError(error.message); });
+    api(path + "/conversation", "Conversation", params)
+      .then((result) => { if (!controller.signal.aborted) setConversation(result.items); })
+      .catch((error) => { if (error.name !== "AbortError") setConversationError(error.message); });
     return () => controller.abort();
   }, [id]);
 
@@ -223,6 +231,7 @@ export function Session({ catalog }) {
               {Object.entries(categories).map(([key, category]) => (
                 <a key={key} href={"#" + category.id}>{category.name} ({report.categories[key].observations.length})</a>
               ))}
+              <a href="#conversacion">Conversación</a>
             </nav>
           </header>
           {Object.entries(categories).map(([key, { name, id, description }]) => {
@@ -280,6 +289,19 @@ export function Session({ catalog }) {
           </div>
         </>
       )}
+      {view && <section className="session-conversation" id="conversacion" aria-labelledby="conversation-title">
+        <h2 id="conversation-title">Conversación</h2>
+        {conversationError && <p role="alert">{conversationError}</p>}
+        {!conversation && !conversationError && <p role="status">Cargando conversación…</p>}
+        {conversation?.length === 0 && <p className="muted">No hay intervenciones guardadas.</p>}
+        {conversation?.length > 0 && <ol>{conversation.map((turn) => <li key={turn.id}>
+          <p><strong>{turn.speaker === "student" ? "Tú" : "Tutor"}</strong>
+            {turn.status === "interrupted" && <span className="muted"> · Interrumpido</span>}</p>
+          {turn.speaker === "student" && turn.phonetics?.length
+            ? <><p className="muted">Pronunciación de referencia</p><PronunciationComparison words={turn.phonetics} /></>
+            : <p lang="en">{turn.text}</p>}
+        </li>)}</ol>}
+      </section>}
     </div>
   );
 }

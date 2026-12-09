@@ -358,6 +358,99 @@ def test_no_live_phonetics_during_the_turn(tmp_path, monkeypatch):
         assert [row["word"] for row in words] == ["I", "like", "this", "place."]
 
 
+def test_conversation_and_native_ipa_survive_publication_and_restart(tmp_path, monkeypatch):
+    original = Simulators.phonetics_words
+    reference_segments = [
+        {"text": "hɑː", "differs": False, "extra_heard": None},
+        {"text": "", "differs": True, "extra_heard": "ɹ"},
+        {"text": "d", "differs": False, "extra_heard": None},
+    ]
+
+    async def delayed(self, pcm, words):
+        await asyncio.sleep(.5)
+        return [{**row, "heard": "hɑːɹd", "expected": "hɑːd", "differences": 1,
+                 "comparison_status": "difference", "reference_segments": reference_segments}
+                for row in await original(self, pcm, words)]
+
+    monkeypatch.setattr(Simulators, "phonetics_words", delayed)
+    settings = Settings(tmp_path)
+    with client(settings, TestClock()) as session, started(session) as (view, stream):
+        path = f"practices/{view['id']}"
+        stream.turn()
+        student = stream.get("transcript.updated")["payload"]
+        assert student["speaker"] == "student"
+        assert session.post(f"{path}/finish", json={"state_version": view["state_version"]}).status_code == 202
+        wait_for(session, view["id"], "completed")
+        saved = session.get(f"{path}/conversation").json()
+        turns = saved["items"]
+        assert [t["sequence"] for t in turns] == sorted(t["sequence"] for t in turns)
+        spoken = [t for t in turns if t["speaker"] == "student"]
+        assert len(spoken) == 1 and spoken[0]["text"] == student["text"]
+        assert spoken[0]["phonetics"][0]["heard"] == "hɑːɹd"  # el historial conserva la IPA nativa
+        assert spoken[0]["phonetics"][0]["expected"] == "hɑːd"
+        assert spoken[0]["phonetics"][0]["reference_segments"] == reference_segments
+        assert not list((tmp_path / "audio").iterdir())
+        assert session.get("practices/missing/conversation").status_code == 404
+    with client(settings) as session:
+        assert session.get(f"{path}/conversation").json() == saved
+
+
+def test_older_conversations_without_stored_ipa_still_open(tmp_path):
+    with client(Settings(tmp_path), TestClock()) as session, started(session) as (view, stream):
+        stream.turn()
+        stream.get("tutor.audio_ended")
+        path = f"practices/{view['id']}"
+        session.post(f"{path}/cancel", json={"state_version": view["state_version"]})
+        with connect(tmp_path) as db, db:
+            for row in db.execute("SELECT id, data FROM simulated_turns WHERE practice_id = ?", (view["id"],)).fetchall():
+                payload = json.loads(row["data"])
+                payload.pop("phonetics", None)
+                db.execute("UPDATE simulated_turns SET data = ? WHERE practice_id = ? AND id = ?",
+                           (json.dumps(payload), view["id"], row["id"]))
+        response = session.get(f"{path}/conversation")
+        assert response.status_code == 200
+        assert any(t["speaker"] == "student" for t in response.json()["items"])
+        assert all(t["phonetics"] is None for t in response.json()["items"])
+
+
+def test_resuming_keeps_both_ipa_results_without_replacing_the_latest(tmp_path, monkeypatch):
+    original_words, original_tutor = Simulators.phonetics_words, Simulators.tutor
+    calls = 0
+
+    async def phonetics(self, pcm, words):
+        nonlocal calls
+        calls += 1
+        first = calls == 1
+        if first:
+            await asyncio.sleep(.5)
+        return [{**row, "heard": "hɑːɹd" if first else "tʃuːz"} for row in await original_words(self, pcm, words)]
+
+    async def tutor(self, practice, catalog, turns, phase, retry):
+        await asyncio.sleep(1)
+        async for sentence in original_tutor(self, practice, catalog, turns, phase, retry):
+            yield sentence
+
+    monkeypatch.setattr(Simulators, "phonetics_words", phonetics)
+    monkeypatch.setattr(Simulators, "tutor", tutor)
+    with client(Settings(tmp_path), TestClock()) as session, started(session) as (view, stream):
+        first = stream.turn()
+        stream.get("transcript.updated")
+        second = stream.turn()
+        assert stream.get("phonetics.turn")["payload"]["turn_id"] == second
+        while True:
+            received = stream.socket.receive()
+            if "text" not in received:
+                continue
+            event = json.loads(received["text"])
+            assert event["type"] != "phonetics.turn"  # el primer turno termina tarde y solo se guarda
+            if event["type"] == "tutor.audio_ended":
+                break
+        turns = session.get(f"practices/{view['id']}/conversation").json()["items"]
+        stored = {t["id"]: t["phonetics"] for t in turns if t["speaker"] == "student"}
+        assert stored[first][0]["heard"] == "hɑːɹd"
+        assert stored[second][0]["heard"] == "tʃuːz"
+
+
 def spoken_until_silence(stream):
     """Textos del tutor hasta que termina su audio."""
     texts = []
@@ -608,6 +701,80 @@ def test_cancel_during_correction_prevents_late_publish(tmp_path):
         assert wait_for(session, view["id"], "incomplete")["report_id"] is None
         assert session.get(f"practices/{view['id']}/report").status_code == 409
         assert not list((tmp_path / "audio").iterdir())
+
+
+@pytest.mark.parametrize("stage", ["empty", "recording", "asr", "tutor", "correction"])
+def test_finish_early_publishes_report_and_keeps_the_last_turn(tmp_path, monkeypatch, stage):
+    original_asr = Simulators.asr
+    blocked = False
+
+    async def delayed_asr(self, pcm, retry):
+        nonlocal blocked
+        if stage == "asr" and not blocked:
+            blocked = True
+            await asyncio.sleep(30)  # finish debe cancelar y recuperar esta transcripción
+        return await original_asr(self, pcm, retry)
+
+    monkeypatch.setattr(Simulators, "asr", delayed_asr)
+    clock = TestClock()
+    with client(Settings(tmp_path), clock) as session, started(session) as (view, stream):
+        path = f"practices/{view['id']}"
+        turn_id = None
+        if stage != "empty":
+            turn_id = stream.turn(end=stage != "recording")
+        if stage == "asr":
+            deadline = time.monotonic() + 2
+            while not blocked:
+                assert time.monotonic() < deadline
+                time.sleep(.01)
+        if stage in {"tutor", "correction"}:
+            stream.get("tutor.audio_started")
+        if stage == "correction":
+            stream.get("tutor.audio_ended")
+            view, _ = to_correction(session, clock, view, stream)
+        view = practice(session, view["id"])
+        response = session.post(f"{path}/finish", json={"state_version": view["state_version"]})
+        assert response.status_code == 202, response.text
+        operation = response.json()
+        assert operation["type"] == "finish"
+        completed = wait_for(session, view["id"], "completed")
+        assert stream.get("report.ready")["payload"]["report_id"] == completed["report_id"]
+        report = session.get(f"{path}/report").json()
+        vocabulary = report["categories"]["vocabulary"]
+        if stage == "empty":
+            assert vocabulary["status"] == "not_evaluated"
+        else:
+            assert [(item["turn_id"], item["student_quote"], item["repetition"])
+                    for item in vocabulary["observations"]] == [(turn_id, "I like this place", "review")]
+        assert not list((tmp_path / "audio").iterdir())
+        assert session.get("history").json()["items"][0]["report_available"]
+        with connect(tmp_path) as db:
+            saved = json.loads(db.execute("SELECT data FROM operations WHERE id = ?", (operation["id"],)).fetchone()[0])
+            assert saved["status"] == "succeeded"
+        assert session.post(f"{path}/finish", json={"state_version": completed["state_version"]}).status_code == 409
+        assert create(session)  # el cierre también libera el cupo
+
+
+@pytest.mark.parametrize("scenario,outcome", [
+    ("report_fail_once", "completed"), ("commit_fail_once", "completed"), ("report_unavailable", "incomplete"),
+])
+def test_finish_early_retries_without_publishing_an_incomplete_report(tmp_path, scenario, outcome):
+    with client(Settings(tmp_path, mode="demo", scenario=scenario), TestClock()) as session, started(session) as (view, stream):
+        stream.turn()
+        stream.get("tutor.audio_ended")
+        path = f"practices/{view['id']}"
+        assert session.post(f"{path}/finish", json={"state_version": view["state_version"]}).status_code == 202
+        error = stream.get("practice.error")["payload"]
+        failed = wait_for(session, view["id"], "recoverable_error")
+        assert error["resume_state"] == "processing"
+        assert session.get(f"{path}/report").status_code == 409
+        assert session.post(f"{path}/retry", json={
+            "state_version": failed["state_version"], "operation_id": error["operation_id"],
+        }).status_code == 202
+        result = wait_for(session, view["id"], outcome)
+        assert session.get(f"{path}/report").status_code == (200 if outcome == "completed" else 409)
+        assert not list((tmp_path / "audio").iterdir())
+        assert (result["report_id"] is not None) == (outcome == "completed")
 
 
 def test_corpus_copies_report_and_conversation_before_cleanup(tmp_path):

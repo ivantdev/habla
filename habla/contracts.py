@@ -172,6 +172,7 @@ class Turn(DTO):
     end_ms: Count
     word_confidence: list[float] | None = None
     heard_until_ms: Count | None = None
+    phonetics: list["PhoneticWord"] | None = None
 
 
 class AnchorAttempt(DTO):
@@ -189,8 +190,20 @@ class AttemptList(DTO):
     items: Annotated[list[AnchorAttempt], Field(max_length=15)]
 
 
+class PhoneticSegment(DTO):
+    text: str
+    differs: bool
+    missing_reference: str | None = None
+
+
+class PhoneticReferenceSegment(DTO):
+    text: str
+    differs: bool
+    extra_heard: str | None = None
+
+
 class PhoneticWord(DTO):
-    """Lo que oye el reconocedor fonético en una palabra o frase (D-21). No es nota ni diagnóstico."""
+    """Referencia y reconocimiento fonético de una palabra o frase (D-21). No es nota ni diagnóstico."""
 
     word: str
     start: Annotated[float, Field(ge=0)] | None = None
@@ -198,6 +211,12 @@ class PhoneticWord(DTO):
     heard: str
     expected: str | None = None
     differences: Count | None = None
+    segments: list[PhoneticSegment] | None = None
+    reference_segments: list[PhoneticReferenceSegment] | None = None
+    reference_variants: list[str] | None = None
+    reference_source: str | None = None
+    comparison_status: Literal["match", "variant", "difference", "unavailable", "excluded"] | None = None
+    comparison_version: str | None = None
 
 
 class CorrectionTopic(DTO):
@@ -220,6 +239,10 @@ class CorrectionState(DTO):
     ready: bool
     active: Annotated[int, Field(ge=0)] | None
     topics: Annotated[list[CorrectionTopic], Field(max_length=3)]
+
+
+class Conversation(DTO):
+    items: list[Turn]
 
 
 class StreamOpen(DTO):
@@ -369,5 +392,5 @@ class Comparison(DTO):
 CONTRACT_MODELS = [
     ErrorEnvelope, AccountView, ConsentPolicy, ConsentRecord, Catalog, CreatePractice, StateCommand,
     RetryCommand, Practice, Operation, AudioAsset, Turn, AnchorAttempt, AttemptList, Event, StreamOpen, StreamReady,
-    PhoneticResult, Report, HistoryPage, Comparison, PhoneticWord, CorrectionTopic, CorrectionState,
+    PhoneticResult, Report, HistoryPage, Comparison, PhoneticWord, CorrectionTopic, CorrectionState, Conversation,
 ]

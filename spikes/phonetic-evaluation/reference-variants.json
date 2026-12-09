@@ -1,0 +1,108 @@
+{
+  "source": "CMU Pronouncing Dictionary, cmudict package 1.1.3; dictionary data only",
+  "source_sha256": "81917843c7f44ce2b094ac63873c2c7a4cf802040792c455ba3ca406891c3d22",
+  "license": "reference-variants-LICENSE.txt",
+  "entries": {
+    "a": [
+      [
+        "AH0"
+      ],
+      [
+        "EY1"
+      ]
+    ],
+    "and": [
+      [
+        "AH0",
+        "N",
+        "D"
+      ],
+      [
+        "AE1",
+        "N",
+        "D"
+      ]
+    ],
+    "bought": [
+      [
+        "B",
+        "AA1",
+        "T"
+      ],
+      [
+        "B",
+        "AO1",
+        "T"
+      ]
+    ],
+    "can": [
+      [
+        "K",
+        "AE1",
+        "N"
+      ],
+      [
+        "K",
+        "AH0",
+        "N"
+      ]
+    ],
+    "for": [
+      [
+        "F",
+        "AO1",
+        "R"
+      ],
+      [
+        "F",
+        "ER0"
+      ],
+      [
+        "F",
+        "R",
+        "ER0"
+      ]
+    ],
+    "read": [
+      [
+        "R",
+        "EH1",
+        "D"
+      ],
+      [
+        "R",
+        "IY1",
+        "D"
+      ]
+    ],
+    "the": [
+      [
+        "DH",
+        "AH0"
+      ],
+      [
+        "DH",
+        "AH1"
+      ],
+      [
+        "DH",
+        "IY0"
+      ]
+    ],
+    "to": [
+      [
+        "T",
+        "UW1"
+      ],
+      [
+        "T",
+        "IH0"
+      ],
+      [
+        "T",
+        "AH0"
+      ]
+    ]
+  },
+  "source_url": "https://pypi.org/project/cmudict/1.1.3/"
+}

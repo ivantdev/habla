@@ -1,5 +1,7 @@
 # Evaluación fonética fuera de línea — SPEC-01 / SPEC-08
 
+El helper `pronunciation.py` se reutiliza en la propuesta de panel del MVP para comparar referencias alternativas y localizar segmentos IPA. Es una comparación informativa, separada de la calibración GOP descrita aquí. [Comportamiento, procedencia del léxico y comprobaciones](../../docs/verification/IPA-CONTEXTO-MVP.md).
+
 Prototipo experimental de C: audio → fonemas → alineación CTC → GOP → umbral en validación. No está conectado a la aplicación. Respeta el alcance de anclas en inglés de C-09; no entrena un clasificador ni consume prueba.
 
 ## Entorno reproducido

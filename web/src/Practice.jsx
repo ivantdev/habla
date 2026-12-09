@@ -6,6 +6,8 @@ import { conforms } from "./contract.js";
 import { FixtureStream } from "./fixture-stream.js";
 import { Microphone, THINK_OPTIONS } from "./microphone.js";
 import { AppLayout, TopicIcon, topicDetails } from "./ui.jsx";
+import PhoneticsPanel from "./PhoneticsPanel.jsx";
+import { displayIPA } from "./phonetics.js";
 
 const micLabels = {
   off: "Un momento…",
@@ -41,28 +43,7 @@ function RemainingTime({ endsAt, total, onEnd }) {
 }
 
 function Ipa({ value }) {
-  return value ? <span className="ipa" lang="und">/{value}/</span> : <span className="muted">—</span>;
-}
-
-// Lo que oye el reconocedor fonético (D-21). No es una nota ni un diagnóstico validado.
-function PhoneticsPanel({ words }) {
-  return (
-    <section className="phonetics" aria-labelledby="phonetics-title">
-      <h2 id="phonetics-title">Lo que oye el reconocedor</h2>
-      <p className="muted">Fonemas (IPA) de tu último turno, palabra por palabra. Es una ayuda para practicar, no una nota ni un diagnóstico.</p>
-      {words?.length > 0 ? (
-        <ul className="ipa-words" aria-label="Fonemas por palabra del último turno">
-          {words.map((word, index) => (
-            <li key={index} className={word.differences ? "differs" : undefined}>
-              <strong lang="en">{word.word}</strong>
-              <span>Oído <Ipa value={word.heard} /></span>
-              {word.expected && <span>Esperado <Ipa value={word.expected} /></span>}
-            </li>
-          ))}
-        </ul>
-      ) : <p className="muted ipa-empty">Aparecerán cuando termines de hablar.</p>}
-    </section>
-  );
+  return value ? <span className="ipa" lang="und">{displayIPA(value)}</span> : <span className="muted">—</span>;
 }
 
 function TopicCard({ topic, index }) {
@@ -101,7 +82,8 @@ export default function Practice({ catalog, scenario, mode, simulation }) {
   const [thinkMs, setThinkMs] = useState(1500);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const cancelDialog = useRef(null);
+  const finishDialog = useRef(null);
+  const [finishing, setFinishing] = useState(false);
   const transcriptEnd = useRef(null);
   const connection = useRef({ mounted: false, view: null, stream: null, audio: null, mic: null });
 
@@ -177,7 +159,9 @@ export default function Practice({ catalog, scenario, mode, simulation }) {
     event.preventDefault();
     action(async () => {
       const current = connection.current;
-      if (!current.audio && typeof AudioContext === "function") current.audio = new AudioContext();
+      // C-04 entrega el tutor a 24 kHz. Remuestrear cada bloque de 20 ms por separado
+      // introduce discontinuidades; el contexto remuestrea la salida completa al dispositivo.
+      if (!current.audio && typeof AudioContext === "function") current.audio = new AudioContext({ sampleRate: 24000 });
       current.audio?.resume().catch(() => {});
       const created = await api("/practices", "Practice", {
         method: "POST", body: { ...selection, catalog_version: catalog.version },
@@ -195,6 +179,7 @@ export default function Practice({ catalog, scenario, mode, simulation }) {
       setTimeUp(false);
       setPhonetics(null);
       setCorrection(null);
+      setFinishing(false);
       apply(created);
       try {
         const stream = new FixtureStream(
@@ -245,6 +230,29 @@ export default function Practice({ catalog, scenario, mode, simulation }) {
     });
   }
 
+  function finishPractice() {
+    finishDialog.current.close();
+    action(async () => {
+      const current = connection.current;
+      current.mic?.setEnabled(false);
+      current.stream?.stopAudio();
+      setFinishing(true);
+      try {
+        await api(`${practicePath(current.view.id)}/finish`, "Operation", {
+          method: "POST", body: { state_version: current.view.state_version },
+        });
+        current.mic?.stop();
+        current.mic = null;
+        await refresh(current.view.id);
+      } catch (error) {
+        setFinishing(false);
+        await refresh(current.view.id).catch(() => {});
+        current.mic?.setEnabled(current.view.status === "conversation" || current.view.status === "correction");
+        throw error;
+      }
+    });
+  }
+
   const phase = view?.status;
   const active = Boolean(view && phase !== "completed" && phase !== "incomplete");
   const selectedTopic = catalog.topics.find((topic) => topic.id === selection.topic_id);
@@ -282,7 +290,7 @@ export default function Practice({ catalog, scenario, mode, simulation }) {
     setError("");
   }
 
-  if (phase === "completed" && !correction) return <Navigate to={"/sesiones/" + view.id} replace />;
+  if (phase === "completed" && (!correction || finishing)) return <Navigate to={"/sesiones/" + view.id} replace />;
   const voiceLabel = real ? micLabels[micState] : speaking ? "El tutor está hablando" : "Tu turno";
 
   const sessionContext = active && (
@@ -300,8 +308,8 @@ export default function Practice({ catalog, scenario, mode, simulation }) {
       className={!view ? "practice-content" : phase === "conversation" ? "conversation-content" : "focused-content"}
       sessionContext={sessionContext}
       sessionControls={active && (
-        <button className="text-button" disabled={busy} onClick={() => cancelDialog.current.showModal()}>
-          Cancelar práctica
+        <button className="text-button" disabled={busy || finishing || phase === "processing"} onClick={() => finishDialog.current.showModal()}>
+          Terminar práctica
         </button>
       )}
     >
@@ -495,6 +503,14 @@ export default function Practice({ catalog, scenario, mode, simulation }) {
         </section>
       )}
 
+      {phase === "processing" && (
+        <section className="support-state" role="status">
+          <span className="spinner large" aria-hidden="true" />
+          <h1>Preparando tu informe…</h1>
+          <p>Estamos reuniendo lo que trabajaste en esta práctica.</p>
+        </section>
+      )}
+
       {phase === "recoverable_error" && (
         <section className="support-state" role="status">
           <h1>Algo falló durante la práctica</h1>
@@ -519,15 +535,12 @@ export default function Practice({ catalog, scenario, mode, simulation }) {
       )}
 
       {active && (
-        <dialog ref={cancelDialog} aria-labelledby="cancel-title" aria-describedby="cancel-description">
-          <h2 id="cancel-title">¿Cancelar la práctica?</h2>
-          <p id="cancel-description">La sesión quedará incompleta y tendrás que iniciar otra práctica.</p>
+        <dialog ref={finishDialog} aria-labelledby="finish-title" aria-describedby="finish-description">
+          <h2 id="finish-title">¿Terminar la práctica?</h2>
+          <p id="finish-description">Guardaremos tu informe con lo que has trabajado hasta ahora.</p>
           <form className="actions" method="dialog">
             <button className="secondary" autoFocus>Seguir practicando</button>
-            <button className="danger" type="button" disabled={busy} onClick={() => {
-              cancelDialog.current.close();
-              command("cancel");
-            }}>Cancelar práctica</button>
+            <button type="button" disabled={busy} onClick={finishPractice}>Terminar y ver informe</button>
           </form>
         </dialog>
       )}
