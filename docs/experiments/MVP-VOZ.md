@@ -86,6 +86,8 @@ Medida con [`servicios/recorrido.py --latencia 4`](../../servicios/recorrido.py)
   Aun así, cumple la referencia propuesta (p95 < 2 s).
 - **Temas listos:** los ~13 s son el análisis D-20 de la conversación entera, que arranca en paralelo con la despedida del tutor. La pantalla muestra un indicador de espera.
 
+Diagnóstico posterior de reproducción del tutor (2026-12-08): [conversión por bloques de 20 ms y Bluetooth](../verification/VOZ-REPRODUCCION-MVP.md). La corrección propuesta conserva Libra/Nina y crea el contexto del navegador a los 24 kHz del PCM. Las mediciones de latencia anteriores no incluyen esta nueva comprobación ni una prueba física con Bluetooth.
+
 ## 4. Selección de los 3 temas y repetición
 
 El analizador de D-20 produce muchas observaciones por sesión, y D-20 dejaba pendiente cómo acotar lo que se muestra. [`habla/correction.py`](../../habla/correction.py) (`select_topics`) aplica esta regla:

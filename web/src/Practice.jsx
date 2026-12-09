@@ -159,7 +159,9 @@ export default function Practice({ catalog, scenario, mode, simulation }) {
     event.preventDefault();
     action(async () => {
       const current = connection.current;
-      if (!current.audio && typeof AudioContext === "function") current.audio = new AudioContext();
+      // C-04 entrega el tutor a 24 kHz. Remuestrear cada bloque de 20 ms por separado
+      // introduce discontinuidades; el contexto remuestrea la salida completa al dispositivo.
+      if (!current.audio && typeof AudioContext === "function") current.audio = new AudioContext({ sampleRate: 24000 });
       current.audio?.resume().catch(() => {});
       const created = await api("/practices", "Practice", {
         method: "POST", body: { ...selection, catalog_version: catalog.version },
