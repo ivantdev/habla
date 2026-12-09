@@ -33,7 +33,7 @@ else
   stop llama-server servicio-voz
   nohup $S/llama.cpp/build/bin/llama-server -m $M/gemma-4-31B-it-Q4_K_M.gguf \
     -ngl 99 -c 8192 -np 1 --jinja --port 8081 \
-    -sm tensor -fa on --swa-full \
+    -sm tensor -fa on --swa-full -ctk q8_0 -ctv q8_0 \
     --spec-type draft-mtp -md $M/mtp-gemma-4-31B-it.gguf --spec-draft-n-max 3 \
     > $H/llama-server.log 2>&1 &
   echo $! > $H/llama-server.pid

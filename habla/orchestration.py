@@ -28,7 +28,6 @@ from .storage import PracticeStore, SimulationRecords
 
 logger = logging.getLogger("uvicorn.error.habla")
 Work = Callable[[bool, int], Awaitable[None]]
-PARTIAL_FRAMES = 40  # IPA en vivo cada 0,8 s de voz
 LEAD_SECONDS = 0.2  # audio del tutor enviado por delante del reloj de reproducción
 CORRECTION_SECONDS = 240  # tope de audio del estudiante en la corrección
 CLOSING_GRACE_SECONDS = 20  # al vencer el plazo, el estudiante puede terminar la idea que está diciendo
@@ -46,7 +45,6 @@ class Capture:
     recording: Recording | None = None
     last_sequence: int = -1
     frames: int = 0
-    partial: asyncio.Task | None = None
     prefix: bytes = b""  # voz de un turno anterior sin transcribir al que este da continuación
     transcribed: bool = False
     phonetics: asyncio.Task | None = None
@@ -575,18 +573,8 @@ class Orchestrator:
         capture.last_sequence = sequence
         capture.frames += 1
         run.received_frames += 1
-        # Si la ventana anterior sigue en curso se descarta esta: la fonética nunca retrasa la conversación.
-        if capture.frames % PARTIAL_FRAMES == 0 and (capture.partial is None or capture.partial.done()):
-            capture.partial = self._background(self._partial_phonetics(run, capture))
-
-    async def _partial_phonetics(self, run: Run, capture: Capture) -> None:
-        try:
-            ipa = await self.adapters.phonetics_partial(capture.recording.path.read_bytes())
-        except Exception as error:  # la fonética es informativa: un fallo no afecta a la práctica
-            logger.info("phonetics_unavailable stage=partial cause=%s", type(error).__name__)
-            return
-        if self.live is run:
-            self._notify(run, "phonetics.partial", {"turn_id": capture.turn_id, "ipa": ipa})
+        # Sin IPA en vivo: la interfaz no la muestra y, con turnos largos, llenaba la GPU que comparten
+        # el reconocedor fonético y el STT. La fonética se calcula una vez, al cerrar el turno.
 
     async def _turn_phonetics(self, run: Run, turn_id: str, pcm: bytes, words: list[dict]) -> None:
         try:

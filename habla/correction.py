@@ -36,7 +36,7 @@ NUMBERS = {
     "7": "seven", "8": "eight", "9": "nine", "10": "ten", "11": "eleven", "12": "twelve", "20": "twenty",
 }
 LIMITATIONS = [
-    "La pronunciación no se evaluó: la fonética en vivo muestra lo que oye el reconocedor y no es una nota.",
+    "La pronunciación no se evaluó: la fonética de cada turno muestra lo que oye el reconocedor y no es una nota.",
     "Las observaciones salen de la transcripción automática y pueden omitir errores o incluir falsos positivos.",
 ]
 

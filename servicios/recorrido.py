@@ -169,9 +169,8 @@ def run(data: Path, turns: list[bytes], rounds: int):
             print("latencia", json.dumps({"n": len(lat), "p50": round(float(np.percentile(lat, 50))),
                                           "p95": round(float(np.percentile(lat, 95))), "min": round(float(lat.min())),
                                           "max": round(float(lat.max())), "ms": [round(x) for x in lat]}))
-            partials = [p for _, k, p in st.log if k == "phonetics.partial"]
             words = [p for _, k, p in st.log if k == "phonetics.turn"]
-            print(f"fonética: {len(partials)} parciales y {len(words)} por turno")
+            print(f"fonética: {len(words)} por turno")
             tutor = [p["text"] for _, k, p in st.log if k == "transcript.updated" and p["speaker"] == "tutor"
                      and p["status"] == "final"]
             print(f"respuesta a la presentación: {tutor[1] if len(tutor) > 1 else None}")

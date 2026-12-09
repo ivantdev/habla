@@ -342,22 +342,19 @@ def test_correct_repetition_advances_and_contractions_reach_the_model(tmp_path, 
         assert report["categories"]["vocabulary"]["observations"][0]["repetition"] == "achieved"
 
 
-def test_slow_phonetics_never_delays_the_tutor(tmp_path, monkeypatch):
+def test_no_live_phonetics_during_the_turn(tmp_path, monkeypatch):
     calls = []
 
-    async def slow(self, pcm):
+    async def partial(self, pcm):
         calls.append(len(pcm))
-        await asyncio.sleep(3)
-        return "slow"
+        return "partial"
 
-    monkeypatch.setattr(Simulators, "phonetics_partial", slow)
+    monkeypatch.setattr(Simulators, "phonetics_partial", partial)
     with client(Settings(tmp_path), TestClock()) as session, started(session) as (view, stream):
-        began = time.monotonic()
-        stream.turn(frames=120)  # 2,4 s de voz: tres ventanas, dos descartadas mientras la primera sigue
+        stream.turn(frames=120)  # 2,4 s de voz
         stream.get("tutor.audio_started")
-        assert time.monotonic() - began < 1.5
-        assert calls == [40 * 640]
         words = stream.get("phonetics.turn")["payload"]["words"]
+        assert calls == []
         assert [row["word"] for row in words] == ["I", "like", "this", "place."]
 
 
