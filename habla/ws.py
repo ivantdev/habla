@@ -6,7 +6,6 @@ from fastapi import WebSocket, WebSocketDisconnect
 from pydantic import ValidationError
 
 from .channel import AUDIO_PROFILE, Channel, SpeechEnd, SpeechStart
-from .config import LOCAL_ORIGINS
 from .contracts import Event, StreamOpen, utc_now
 from .errors import PlatformError
 from .orchestration import Orchestrator
@@ -56,8 +55,8 @@ async def _read(socket: WebSocket, channel: Channel, orchestrator: Orchestrator)
 
 async def serve_stream(socket: WebSocket, practice_id: str, orchestrator: Orchestrator) -> None:
     if (
-        socket.headers.get("origin") not in LOCAL_ORIGINS
-        or socket.url.hostname not in {"localhost", "127.0.0.1"}
+        socket.headers.get("origin") not in orchestrator.settings.origins
+        or socket.url.hostname not in orchestrator.settings.hosts
         or not 1 <= len(practice_id) <= 128
     ):
         await socket.close(code=1008)

@@ -218,6 +218,32 @@ def test_configuration_and_origin_before_recording(tmp_path, monkeypatch):
         assert list((tmp_path / "audio").iterdir()) == []
 
 
+def test_public_origin_for_tunnel(tmp_path, monkeypatch):
+    public = "https://demo-habla.trycloudflare.com"
+    for invalid in ("http://demo.example.com", "https://demo.example.com/", "https://demo.example.com:8443", "*"):
+        monkeypatch.setenv("HABLA_PUBLIC_ORIGIN", invalid)
+        with pytest.raises(RuntimeError, match="HABLA_PUBLIC_ORIGIN"):
+            Settings.from_env()
+    monkeypatch.setenv("HABLA_PUBLIC_ORIGIN", public)
+    assert Settings.from_env().public_origin == public
+    with client(Settings(tmp_path)) as session:
+        assert session.get(f"{public}{API}/catalog", headers={"Origin": public}).status_code == 400
+    with client(Settings(tmp_path, public_origin=public)) as session:
+        assert session.get("catalog").status_code == 200
+        assert session.get(f"{public}{API}/catalog", headers={"Origin": public}).status_code == 200
+        assert session.get(f"{public}{API}/catalog", headers={"Origin": "https://otro.trycloudflare.com"}).status_code == 403
+        assert session.get(f"https://otro.trycloudflare.com{API}/catalog", headers={"Origin": public}).status_code == 400
+        view = session.post(f"{public}{API}/practices", json=select(), headers={"Origin": public}).json()
+        path = f"wss://demo-habla.trycloudflare.com{API}/practices/{view['id']}/stream"
+        with pytest.raises(WebSocketDisconnect):
+            with session.websocket_connect(path, headers={"Origin": "https://otro.trycloudflare.com"}) as socket:
+                socket.receive_json()
+        with session.websocket_connect(path, headers={"Origin": public}) as socket:
+            stream = TestStream(socket, view["id"])
+            stream.open()
+            stream.get("stream.ready")
+
+
 def test_atomic_slot_and_history_under_load(tmp_path):
     with client(Settings(tmp_path)) as session:
         with ThreadPoolExecutor(max_workers=2) as pool:

@@ -9,6 +9,9 @@ LOCAL_ORIGINS = frozenset(
     for host in ("127.0.0.1", "localhost")
     for port in (3000, 8000)
 )
+LOCAL_HOSTS = frozenset({"127.0.0.1", "localhost"})
+# Origen HTTPS de un túnel para presentar desde otra red (p. ej. https://abc.trycloudflare.com).
+PUBLIC_ORIGIN = re.compile(r"https://[a-z0-9-]+(\.[a-z0-9-]+)+")
 DEMO_SCENARIOS = frozenset({
     "normal", "asr_fail_once", "tutor_fail_once", "tts_fail_once", "report_fail_once", "report_unavailable",
     "commit_fail_once",
@@ -28,11 +31,22 @@ class Settings:
     max_anchor_seconds: int = 15
     llm_url: str = "http://127.0.0.1:8081"
     voice_url: str = "http://127.0.0.1:8090"
+    public_origin: str | None = None
 
     def __post_init__(self):
         root = Path(__file__).resolve().parent.parent
         if any(self.data_dir.resolve().is_relative_to(root / name) for name in ("web", "contracts", "node_modules")):
             raise RuntimeError("HABLA_DATA_DIR debe indicar una carpeta privada fuera de la entrada web.")
+        if self.public_origin is not None and not PUBLIC_ORIGIN.fullmatch(self.public_origin):
+            raise RuntimeError("HABLA_PUBLIC_ORIGIN debe ser https://<host>, sin puerto, ruta ni barra final.")
+
+    @property
+    def origins(self) -> frozenset[str]:
+        return LOCAL_ORIGINS | ({self.public_origin} if self.public_origin else set())
+
+    @property
+    def hosts(self) -> frozenset[str]:
+        return LOCAL_HOSTS | ({self.public_origin.removeprefix("https://")} if self.public_origin else set())
 
     @classmethod
     def from_env(cls):
@@ -51,11 +65,12 @@ class Settings:
         directory = os.getenv("HABLA_DATA_DIR", "data")
         if not directory:
             raise RuntimeError("HABLA_DATA_DIR debe indicar una carpeta.")
+        public = os.getenv("HABLA_PUBLIC_ORIGIN") or None
         if mode != "real":
-            return cls(Path(directory).resolve(), mode, scenario, member)
+            return cls(Path(directory).resolve(), mode, scenario, member, public_origin=public)
         # Modelos locales (D-21): el tutor responde por streaming y el análisis de gramática tarda unos 8 s.
         return cls(
             Path(directory).resolve(), mode, scenario, member, model_seconds=60,
             llm_url=os.getenv("HABLA_LLM_URL", "http://127.0.0.1:8081"),
-            voice_url=os.getenv("HABLA_VOICE_URL", "http://127.0.0.1:8090"),
+            voice_url=os.getenv("HABLA_VOICE_URL", "http://127.0.0.1:8090"), public_origin=public,
         )

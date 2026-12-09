@@ -11,7 +11,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from starlette.exceptions import HTTPException
 
 from .audio import AudioStore
-from .config import LOCAL_ORIGINS, Settings
+from .config import Settings
 from .contracts import (
     AttemptList, Catalog, Comparison, CreatePractice, ErrorEnvelope, HistoryPage, Operation,
     Practice, Report, RetryCommand, StateCommand, Status,
@@ -69,9 +69,10 @@ def create_app(settings: Settings | None = None, clock: Clock | None = None) -> 
     @app.middleware("http")
     async def local_origin(request: Request, call_next):
         origin = request.headers.get("origin")
-        if request.url.hostname not in {"localhost", "127.0.0.1"}:
+        config = request.app.state.orchestrator.settings
+        if request.url.hostname not in config.hosts:
             return error_response(PlatformError(400, "INVALID_HOST", "Usa la dirección local de ¡Habla!."))
-        if (origin is not None or request.method not in {"GET", "HEAD"}) and origin not in LOCAL_ORIGINS:
+        if (origin is not None or request.method not in {"GET", "HEAD"}) and origin not in config.origins:
             return error_response(PlatformError(403, "ORIGIN_FORBIDDEN", "El origen de la petición no está permitido."))
         response = await call_next(request)
         if request.url.path.startswith(API):
