@@ -581,8 +581,9 @@ td { width: 40%; }
 .ipa-uncertain { background: transparent; text-decoration: underline dotted #82776b; text-underline-offset: .22em; }
 .ipa-unavailable { color: var(--muted); }
 .phonetic-legend { display: flex; flex-wrap: wrap; gap: .4rem 1rem; margin-top: .6rem; font-size: .75rem; color: var(--muted); }
-.phonetic-legend span:first-child { text-decoration: underline solid #9a5518; text-underline-offset: .2em; }
-.phonetic-legend span:last-child { text-decoration: underline dotted #82776b; text-underline-offset: .2em; }
+.phonetic-legend .legend-difference { text-decoration: underline solid #9a5518; text-underline-offset: .2em; }
+.phonetic-legend .legend-uncertain { text-decoration: underline dotted #82776b; text-underline-offset: .2em; }
+.phonetic-heard summary { width: fit-content; cursor: pointer; font-size: .875rem; color: var(--muted); }
 .session-conversation { margin-top: 2rem; padding-top: 1.5rem; border-top: 1px solid var(--line); }
 .session-conversation ol { list-style: none; padding: 0; }
 .session-conversation li { padding: 1rem 0; border-bottom: 1px solid var(--line); }

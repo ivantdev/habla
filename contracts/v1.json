@@ -1318,6 +1318,37 @@
       "title": "Operation",
       "type": "object"
     },
+    "PhoneticReferenceSegment": {
+      "additionalProperties": false,
+      "properties": {
+        "differs": {
+          "title": "Differs",
+          "type": "boolean"
+        },
+        "extra_heard": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Extra Heard"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "text",
+        "differs"
+      ],
+      "title": "PhoneticReferenceSegment",
+      "type": "object"
+    },
     "PhoneticResult": {
       "additionalProperties": false,
       "properties": {
@@ -1448,7 +1479,7 @@
     },
     "PhoneticWord": {
       "additionalProperties": false,
-      "description": "Lo que oye el reconocedor fonético en una palabra o frase (D-21). No es nota ni diagnóstico.",
+      "description": "Referencia y reconocimiento fonético de una palabra o frase (D-21). No es nota ni diagnóstico.",
       "properties": {
         "comparison_status": {
           "anyOf": [
@@ -1522,6 +1553,21 @@
         "heard": {
           "title": "Heard",
           "type": "string"
+        },
+        "reference_segments": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/PhoneticReferenceSegment"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reference Segments"
         },
         "reference_source": {
           "anyOf": [

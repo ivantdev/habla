@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom"
 import { ArrowLeft, ArrowRight, AudioLines, History as HistoryIcon, Scale, Search } from "lucide-react";
 import { api, practicePath, reasonLabel, statusLabel } from "./api.js";
 import { EmptyState, PageHeading, StatusBadge } from "./ui.jsx";
-import { PronunciationLine } from "./PhoneticsPanel.jsx";
+import { PronunciationComparison } from "./PhoneticsPanel.jsx";
 
 const formatDate = new Intl.DateTimeFormat("es", { dateStyle: "medium", timeStyle: "short" });
 const categories = {
@@ -298,7 +298,7 @@ export function Session({ catalog }) {
           <p><strong>{turn.speaker === "student" ? "Tú" : "Tutor"}</strong>
             {turn.status === "interrupted" && <span className="muted"> · Interrumpido</span>}</p>
           {turn.speaker === "student" && turn.phonetics?.length
-            ? <PronunciationLine words={turn.phonetics} />
+            ? <><p className="muted">Pronunciación de referencia</p><PronunciationComparison words={turn.phonetics} /></>
             : <p lang="en">{turn.text}</p>}
         </li>)}</ol>}
       </section>}

@@ -5,7 +5,7 @@ export function isFiller(word) {
   return /^(?:h?m{2,}|h+m+|u+h+|u+m+|a+h+|e+r+m*|e+h+)$/i.test(word.replace(/^[\s.,!?;:"'…—–()[\]]+|[\s.,!?;:"'…—–()[\]]+$/g, ""));
 }
 
-// Presentación amplia americana. No modifica el APR guardado ni sus contrastes vocálicos.
+// Presentación amplia americana. No modifica la IPA guardada ni sus contrastes vocálicos.
 export function displayIPA(ipa) {
   return (ipa ?? "").replace(/[ːˑʰ͜͡]/gu, "").replaceAll("ɹ", "r").replaceAll("ɡ", "g");
 }
@@ -17,7 +17,5 @@ export function segmentTone(word, segment) {
 }
 
 export function segmentDescription(segment) {
-  return segment.missing_reference
-    ? `Sonido sin reconocer: ${displayIPA(segment.missing_reference)}.`
-    : "Revisa este sonido.";
+  return segment.extra_heard ? "Se reconoció un sonido adicional." : "Practica este sonido.";
 }

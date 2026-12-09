@@ -9,8 +9,9 @@ ignora `torch.cuda.set_device` y usa siempre `cuda:0`, así que su GPU debe ser 
 La fonética reutiliza el código experimental de Ivan (spikes/phonetic-evaluation, rama
 ivan/s01-calibrador-local) sin modificarlo: decodificación CTC libre (`recognition.ctc_symbols`),
 normalización y segmentos de `pronunciation`, sobre el inventario experimental. La IPA de referencia
-sale de eSpeak NG y un léxico pequeño de variantes con procedencia. Lo que muestra es lo que oye el reconocedor,
-no una nota ni un diagnóstico validado (docs/experiments/COMITE-APR.md).
+sale de eSpeak NG y un léxico pequeño de variantes con procedencia. Devuelve por separado la referencia,
+los segmentos comparados y lo que oye el reconocedor; no una nota ni un diagnóstico validado
+(docs/experiments/COMITE-APR.md).
 """
 
 import asyncio

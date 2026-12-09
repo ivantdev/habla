@@ -4,6 +4,8 @@
 
 ## Comportamiento
 
+**Actualización posterior:** la [referencia resaltada](REFERENCIA-IPA-MVP.md) pasa a ser la IPA principal y «Ver mi pronunciación» permite consultar el APR. Se conservan las parejas palabra–IPA, la simplificación visual y la exclusión de muletillas descritas aquí. La evidencia siguiente corresponde a esta entrega anterior.
+
 - Cada palabra y su IPA forman una pareja sin tarjeta ni borde; ambas saltan de línea juntas. El componente se comparte entre práctica e historial. No se muestran barras delimitadoras, tampoco en la IPA del repaso.
 - Se simplifica la **presentación**, conservando `heard`, segmentos y referencias nativos en almacenamiento y API. Se omiten marcas de duración `ː`/`ˑ`, aspiración `ʰ` y enlaces de africadas; `ɹ` se presenta como `r` y `ɡ` como `g`. Se conservan las distinciones `i/ɪ`, `u/ʊ`, `æ/ɑ`, `ʌ/ə`, `θ/ð`, los diftongos y símbolos no previstos. No se convierte a una escritura aproximada en español ni se inventa acento léxico a partir de XLSR. La fuente reutiliza Source Sans 3 de la aplicación. El resaltado sigue asociado al segmento nativo; una ausencia se presenta con un guion y texto accesible, sin insertar un fonema atribuido al estudiante.
 - `ː` es la marca IPA de duración, según el [cuadro oficial de la IPA](https://www.internationalphoneticassociation.org/IPAcharts/common_files/pdfs/pdfs_IPA_charts_E/IPA_number_chart_tt.pdf). La omisión visual de duración sigue una convención amplia americana; un ejemplo de esta práctica está en [la tabla de inglés americano de EasyPronunciation](https://easypronunciation.com/en/american-english-pronunciation-ipa-chart). No se afirma que la duración no importe en el habla ni que el resultado sea una transcripción fonémica validada.

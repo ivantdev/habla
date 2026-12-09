@@ -337,10 +337,16 @@ def test_slow_phonetics_never_delays_the_tutor(tmp_path, monkeypatch):
 
 def test_conversation_and_native_ipa_survive_publication_and_restart(tmp_path, monkeypatch):
     original = Simulators.phonetics_words
+    reference_segments = [
+        {"text": "hɑː", "differs": False, "extra_heard": None},
+        {"text": "", "differs": True, "extra_heard": "ɹ"},
+        {"text": "d", "differs": False, "extra_heard": None},
+    ]
 
     async def delayed(self, pcm, words):
         await asyncio.sleep(.5)
-        return [{**row, "heard": "hɑːɹd", "comparison_status": "difference"}
+        return [{**row, "heard": "hɑːɹd", "expected": "hɑːd", "differences": 1,
+                 "comparison_status": "difference", "reference_segments": reference_segments}
                 for row in await original(self, pcm, words)]
 
     monkeypatch.setattr(Simulators, "phonetics_words", delayed)
@@ -358,6 +364,8 @@ def test_conversation_and_native_ipa_survive_publication_and_restart(tmp_path, m
         spoken = [t for t in turns if t["speaker"] == "student"]
         assert len(spoken) == 1 and spoken[0]["text"] == student["text"]
         assert spoken[0]["phonetics"][0]["heard"] == "hɑːɹd"  # el historial conserva la IPA nativa
+        assert spoken[0]["phonetics"][0]["expected"] == "hɑːd"
+        assert spoken[0]["phonetics"][0]["reference_segments"] == reference_segments
         assert not list((tmp_path / "audio").iterdir())
         assert session.get("practices/missing/conversation").status_code == 404
     with client(settings) as session:

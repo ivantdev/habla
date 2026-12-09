@@ -196,8 +196,14 @@ class PhoneticSegment(DTO):
     missing_reference: str | None = None
 
 
+class PhoneticReferenceSegment(DTO):
+    text: str
+    differs: bool
+    extra_heard: str | None = None
+
+
 class PhoneticWord(DTO):
-    """Lo que oye el reconocedor fonético en una palabra o frase (D-21). No es nota ni diagnóstico."""
+    """Referencia y reconocimiento fonético de una palabra o frase (D-21). No es nota ni diagnóstico."""
 
     word: str
     start: Annotated[float, Field(ge=0)] | None = None
@@ -206,6 +212,7 @@ class PhoneticWord(DTO):
     expected: str | None = None
     differences: Count | None = None
     segments: list[PhoneticSegment] | None = None
+    reference_segments: list[PhoneticReferenceSegment] | None = None
     reference_variants: list[str] | None = None
     reference_source: str | None = None
     comparison_status: Literal["match", "variant", "difference", "unavailable", "excluded"] | None = None

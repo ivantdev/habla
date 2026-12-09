@@ -18,6 +18,7 @@ class ContextTest(unittest.TestCase):
             self.assertEqual(row["heard"], "☃")
             self.assertIsNone(row["differences"])
             self.assertIsNone(row["expected"])
+            self.assertIsNone(row["reference_segments"])
         for word in ["a", "am", "arm", "humming", "human", "hum", "hard"]:
             self.assertFalse(is_filler(word), word)
 
@@ -62,6 +63,8 @@ class ContextTest(unittest.TestCase):
         self.assertEqual(result[0]["heard"], "bɔt")
         self.assertEqual(result[0]["differences"], 0)
         self.assertEqual(result[0]["reference_source"], "cmudict-1.1.3")
+        self.assertEqual("".join(s["text"] for s in result[0]["reference_segments"]), result[0]["expected"])
+        self.assertFalse(any(s["differs"] for s in result[0]["reference_segments"]))
 
 
 if __name__ == "__main__":

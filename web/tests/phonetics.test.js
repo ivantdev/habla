@@ -14,7 +14,8 @@ test("variantes y comparaciones no disponibles no generan marcas de error", () =
   for (const status of ["variant", "match", "unavailable", "excluded", undefined]) {
     assert.equal(segmentTone({ comparison_status: status, differences: null }, { differs: true }), null);
   }
-  assert.equal(segmentDescription({ missing_reference: "t" }), "Sonido sin reconocer: t.");
+  assert.equal(segmentDescription({ text: "t", differs: true }), "Practica este sonido.");
+  assert.equal(segmentDescription({ text: "", differs: true, extra_heard: "k" }), "Se reconoció un sonido adicional.");
 });
 
 test("la presentación simplifica duración y r sin fusionar vocales inglesas", () => {
@@ -36,8 +37,11 @@ test("el contrato acepta mensajes anteriores y mensajes con segmentos y variante
   assert.ok(conforms("PhoneticWord", word));
   const extra = { ...word, comparison_status: "variant", comparison_version: "ipa-variants-v1",
     reference_source: "cmudict-1.1.3", reference_variants: ["bɑːt", "bɔːt"],
-    segments: [{ text: "b", differs: false, missing_reference: null }] };
+    segments: [{ text: "b", differs: false, missing_reference: null }],
+    reference_segments: [{ text: "b", differs: false, extra_heard: null },
+      { text: "", differs: true, extra_heard: "k" }] };
   assert.ok(conforms("PhoneticWord", extra));
   assert.equal(conforms("PhoneticWord", { ...extra, comparison_status: "correct" }), false);
   assert.equal(conforms("PhoneticWord", { ...extra, segments: [{ text: "b", differs: "yes" }] }), false);
+  assert.equal(conforms("PhoneticWord", { ...extra, reference_segments: [{ text: "b", differs: "yes" }] }), false);
 });

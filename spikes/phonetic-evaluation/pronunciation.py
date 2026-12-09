@@ -14,7 +14,7 @@ from phonetics import PHONE_IPA, edit_alignment
 from recognition import normalized_atoms
 
 
-VERSION = "ipa-variants-v2"
+VERSION = "ipa-variants-v3"
 LEXICON = json.loads(Path(__file__).with_name("reference-variants.json").read_text())["entries"]
 SYMBOLS = sorted({s for variants in PHONE_IPA.values() for s in variants} | {"ɝ"}, key=len, reverse=True)
 AFFRICATES = {"CH": ["T", "SH"], "JH": ["D", "ZH"]}
@@ -28,6 +28,7 @@ def is_filler(word):
 def excluded(observed):
     """Conserva la señal de una muletilla sin compararla con una palabra inglesa."""
     return {"heard": "".join(observed), "expected": None, "differences": None, "segments": None,
+            "reference_segments": None,
             "reference_variants": [], "reference_source": None, "comparison_status": "excluded",
             "comparison_version": VERSION}
 
@@ -64,6 +65,23 @@ def lexical_variants(word):
             for entry in entries]
 
 
+def reference_segments(ipa, tokens, marked, extras, observed):
+    """Proyecta diferencias sobre la referencia; las inserciones no inventan IPA esperada."""
+    segments, cursor = [], 0
+    for i in range(len(tokens) + 1):
+        if i in extras:
+            segments.append({"text": "", "differs": True,
+                             "extra_heard": "".join(observed[j] for j in sorted(extras[i]))})
+        if i < len(tokens):
+            end = ipa.index(tokens[i], cursor) + len(tokens[i])
+            text = ipa[cursor:end]
+            if i == len(tokens) - 1:
+                text += ipa[end:]
+            segments.append({"text": text, "differs": i in marked, "extra_heard": None})
+            cursor = end
+    return segments
+
+
 def compare(observed, references):
     """Elige la referencia más cercana y localiza ediciones; nunca emite acierto/error.
 
@@ -83,6 +101,7 @@ def compare(observed, references):
             candidates.append((alignment[2], reference, tokens, expected, expected_owners, alignment))
     unavailable = {"heard": heard, "expected": references[0]["ipa"] if references else None,
                    "differences": None, "comparison_status": "unavailable", "segments": None,
+                   "reference_segments": None,
                    "reference_source": references[0]["source"] if references else None,
                    "reference_variants": list(dict.fromkeys(r["ipa"] for r in references)),
                    "comparison_version": VERSION}
@@ -90,18 +109,27 @@ def compare(observed, references):
         return unavailable
     distance, selected, tokens, expected, expected_owners, alignment = min(candidates, key=lambda r: r[0])
     aligned, _, _, positions = alignment
-    marked, missing, used = set(), {}, set()
+    marked, missing, used, reference_marked = set(), {}, set(), set()
     for i, position in enumerate(positions):
         if position is None:
             # Posición entre tokens observados. No se desplaza el fonema hacia otra palabra.
             following = next((p for p in positions[i + 1:] if p is not None), len(observed_atoms))
             slot = owners[following] if following < len(owners) else len(observed)
             missing.setdefault(slot, set()).add(expected_owners[i])
+            reference_marked.add(expected_owners[i])
         else:
             used.add(position)
             if aligned[i] != expected[i]:
                 marked.add(owners[position])
-    marked.update(owners[i] for i in range(len(observed_atoms)) if i not in used)
+                reference_marked.add(expected_owners[i])
+    extras = {}
+    for position in range(len(observed_atoms)):
+        if position in used:
+            continue
+        marked.add(owners[position])
+        following = next((i for i, p in enumerate(positions) if p is not None and p > position), None)
+        slot = expected_owners[following] if following is not None else len(tokens)
+        extras.setdefault(slot, set()).add(owners[position])
     segments = []
     for i in range(len(observed) + 1):
         if i in missing:
@@ -111,4 +139,5 @@ def compare(observed, references):
             segments.append({"text": observed[i], "differs": i in marked, "missing_reference": None})
     return {**unavailable, "expected": selected["ipa"], "differences": distance,
             "comparison_status": ("variant" if selected["source"] == "cmudict-1.1.3" else "match")
-            if distance == 0 else "difference", "reference_source": selected["source"], "segments": segments}
+            if distance == 0 else "difference", "reference_source": selected["source"], "segments": segments,
+            "reference_segments": reference_segments(selected["ipa"], tokens, reference_marked, extras, observed)}
