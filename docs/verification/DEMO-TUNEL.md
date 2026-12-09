@@ -63,6 +63,8 @@ Desde la raíz del repositorio, cada paso en su propia terminal. Si ya tienes `n
 
 6. **En la sala:** abrir `https://….trycloudflare.com/practica` y permitir el micrófono.
 
+   Para que la demostración no se alargue, elige **1 min** en «Duración de conversación». Es una opción añadida el 2026-12-08 a pedido de Nicolás, además de 5 y 10 min (`Duration = Literal[60, 300, 600]`, esquema `contracts/v1.json` regenerado). Se aparta de RF-13, que pide 5 o 10 min: es solo para demostraciones. Con 1 minuto caben unos pocos turnos, pero el cierre, la corrección y el informe son iguales.
+
 Al terminar, cierra `cloudflared` (Ctrl+C). La app no tiene autenticación: mientras el túnel esté abierto, cualquiera con la URL puede usarla.
 
 Si alguien del equipo tiene un dominio en Cloudflare, un *named tunnel* (`cloudflared tunnel login`, `cloudflared tunnel create`) da una URL fija y se puede proteger con Cloudflare Access. Para una presentación, el *quick tunnel* basta.

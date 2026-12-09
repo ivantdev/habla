@@ -12,7 +12,7 @@ Count = Annotated[int, Field(ge=0)]
 Version = Annotated[int, Field(ge=1)]
 Level = Literal["A2", "B1", "B2"]
 TopicId = Literal["restaurant", "job_interview", "weekend", "travel", "news"]
-Duration = Literal[300, 600]
+Duration = Literal[60, 300, 600]  # 60: práctica corta para demostraciones (D-21)
 CategoryName = Literal["pronunciation", "grammar", "vocabulary"]
 
 

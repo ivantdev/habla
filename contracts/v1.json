@@ -794,6 +794,7 @@
         },
         "duration_seconds": {
           "enum": [
+            60,
             300,
             600
           ],
@@ -1517,6 +1518,7 @@
         },
         "duration_seconds": {
           "enum": [
+            60,
             300,
             600
           ],

@@ -261,7 +261,7 @@ def test_atomic_slot_and_history_under_load(tmp_path):
         create(session)
 
 
-@pytest.mark.parametrize("duration", [300, 600])
+@pytest.mark.parametrize("duration", [60, 300, 600])
 def test_clock_and_stale_commands(tmp_path, duration):
     clock = TestClock()
     with client(Settings(tmp_path), clock) as session, started(session, duration) as (view, stream):

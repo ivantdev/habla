@@ -359,7 +359,7 @@ export default function Practice({ catalog, scenario, mode, simulation }) {
               <fieldset disabled={busy}>
                 <legend>Duración de conversación</legend>
                 <div className="segmented">
-                  {[300, 600].map((duration) => (
+                  {[60, 300, 600].map((duration) => (
                     <label key={duration}>
                       <input type="radio" name="duration" value={duration} checked={selection.duration_seconds === duration}
                         onChange={() => setSelection({ ...selection, duration_seconds: duration })} />
